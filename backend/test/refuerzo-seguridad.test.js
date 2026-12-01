@@ -18,7 +18,7 @@ import { adminOnly } from "../src/middlewares/role.middleware.js";
 import { errorHandler } from "../src/middlewares/error.middleware.js";
 import app from "../src/app.js";
 
-test("Producción rechaza configuración insegura y exige HTTPS, correo, almacenamiento y cuenta MySQL propia", () => {
+test("Producción exige HTTPS, almacenamiento y cuenta MySQL propia; el correo pendiente no bloquea la web pública", () => {
   const valid = {
     NODE_ENV: "production",
     FRONTEND_URL: "https://roman.example",
@@ -39,7 +39,6 @@ test("Producción rechaza configuración insegura y exige HTTPS, correo, almacen
     { FRONTEND_URL: "" },
     { DB_USER: "root" },
     { DB_PASSWORD: "" },
-    { SMTP_PASSWORD: "" },
     { TRUST_PROXY_HOPS: "true" },
     { TRUST_PROXY_HOPS: "-1" },
     { UPLOADS_PATH: '' },
@@ -54,7 +53,8 @@ test("Producción rechaza configuración insegura y exige HTTPS, correo, almacen
     validarEntornoSeguro({ NODE_ENV: "development", DB_USER: "root" }),
   );
   assert.doesNotThrow(()=>validarEntornoSeguro({...valid,EMAIL_PROVIDER:'resend',RESEND_API_KEY:'test-only',EMAIL_FROM:'access@example.invalid',SMTP_PASSWORD:''}));
-  assert.throws(()=>validarEntornoSeguro({...valid,EMAIL_PROVIDER:'resend',RESEND_API_KEY:'',EMAIL_FROM:'access@example.invalid'}));
+  assert.doesNotThrow(()=>validarEntornoSeguro({...valid,SMTP_PASSWORD:''}));
+  assert.doesNotThrow(()=>validarEntornoSeguro({...valid,EMAIL_PROVIDER:'resend',RESEND_API_KEY:'',EMAIL_FROM:'access@example.invalid'}));
 });
 
 test(

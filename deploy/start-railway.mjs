@@ -11,6 +11,8 @@ configurarEntornoRailway(process.env,root);
 try{
   const {validarEntornoSeguro}=await import('../backend/src/config/entorno-seguro.js');
   validarEntornoSeguro();
+  const {correoConfigurado}=await import('../backend/src/services/correo.service.js');
+  if(!correoConfigurado())console.warn('Correo pendiente: la web pública puede iniciar; el acceso y la recuperación requieren configurar el envío de códigos.');
   if(process.platform==='linux' && process.getuid()===0){
     const base='/data';
     const directories=[base,process.env.UPLOADS_PATH,process.env.WHATSAPP_AUTH_PATH,process.env.BACKUP_DIR,path.dirname(process.env.BACKUP_KEY_FILE)];

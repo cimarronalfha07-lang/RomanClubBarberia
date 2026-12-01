@@ -1,5 +1,4 @@
 import path from 'node:path';
-import {correoConfigurado} from '../services/correo.service.js';
 
 export function validarEntornoSeguro(env = process.env) {
   if (env.TRUST_PROXY_HOPS && !/^[1-5]$/.test(env.TRUST_PROXY_HOPS))
@@ -37,10 +36,8 @@ export function validarEntornoSeguro(env = process.env) {
     throw new Error(
       "Producción requiere un usuario MySQL exclusivo con contraseña; no uses root.",
     );
-  if (!correoConfigurado(env))
-    throw new Error(
-      "Producción requiere configurar el proveedor de correo para el acceso con código.",
-    );
+  // Missing email disables code delivery at the authentication service, rather
+  // than stopping the public site. Authentication never falls back to password-only.
   for(const key of ['UPLOADS_PATH','WHATSAPP_AUTH_PATH'])
     if(!env[key] || !path.isAbsolute(env[key]))throw new Error(`Producción requiere ${key} en almacenamiento persistente y con ruta absoluta.`);
   const uploads=path.resolve(env.UPLOADS_PATH),privadas=[env.WHATSAPP_AUTH_PATH,env.BACKUP_DIR,env.BACKUP_KEY_FILE].filter(Boolean);

@@ -57,6 +57,7 @@ test('Correo HTTPS: códigos de acceso y recuperación, fallos seguros sin expon
     for(const fetchImpl of [async()=>({ok:false}),async()=>{throw new Error('test-secret-only 123456');}])
       await assert.rejects(enviarCodigo({email:'client@example.invalid',codigo:'123456',proposito:'LOGIN'},{fetchImpl}),e=>e.statusCode===503&&!/test-secret|123456/.test(e.message));
     delete process.env.RESEND_API_KEY;assert.equal(correoConfigurado(),false);
+    await assert.rejects(enviarCodigo({email:'client@example.invalid',codigo:'123456',proposito:'LOGIN'}),e=>e.statusCode===503);
     process.env.EMAIL_PROVIDER='unsupported';assert.equal(correoConfigurado(),false);
   }finally{for(const k of vars){if(old[k]===undefined)delete process.env[k];else process.env[k]=old[k];}}
 });

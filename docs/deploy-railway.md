@@ -19,7 +19,7 @@ Railway usa `railway.json`, `railpack.json` y `package.json` desde la **raíz de
 
 Para enviar códigos reales a todos los empleados, crear una cuenta del proveedor, verificar un dominio propio con sus registros DNS y generar una API key restringida a envío. Configurar `EMAIL_FROM` como dirección de ese dominio verificado, por ejemplo `acceso@tu-dominio.com`. No usar un Gmail como remitente de Resend ni el remitente de pruebas para entregar al cliente. Los destinatarios del administrador y empleados sí pueden ser Gmail. Desactivar el seguimiento de aperturas/clics de estos correos de seguridad. No compartir claves por chat ni guardarlas en Git.
 
-El arranque comprueba que existan las variables; no demuestra que el dominio esté verificado o que un mensaje llegue. La prueba real de acceso y recuperación se hace después de configurar el proveedor, con autorización y destinatario acordado.
+El correo pendiente no impide arrancar la web pública ni recibir reservas. El acceso al panel y la recuperación conservan la exigencia de códigos y devuelven un error de servicio no disponible cuando falta el proveedor. El arranque registra una advertencia sin secretos. La presencia de las variables no demuestra que el dominio esté verificado o que un mensaje llegue. La prueba real de acceso y recuperación se hace después de configurar el proveedor, con autorización y destinatario acordado.
 
 ## Crear los servicios
 
