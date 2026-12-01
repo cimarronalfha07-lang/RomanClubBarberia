@@ -1,5 +1,6 @@
 import { validarEntornoSeguro } from "./config/entorno-seguro.js";
 import { validarSecreto } from "./utils/jwt.js";
+import {diagnosticoArranque} from './utils/diagnostico-arranque.js';
 import { prepararSeguridad } from "./config/seguridad.js";
 import { prepararFinanzas } from "./config/finanzas.js";
 import { prepararDisponibilidad } from "./config/disponibilidad.js";
@@ -46,15 +47,24 @@ process.on("uncaughtException", () => {
 });
 
 (async () => {
+  let etapa='configuración de producción';
   try {
     validarEntornoSeguro();
+    etapa='secreto de sesión JWT_SECRET';
     validarSecreto();
+    etapa='almacenamiento persistente';
     await prepararAlmacenamiento();
+    etapa='conexión a MySQL';
     await testConnection();
+    etapa='preparación de disponibilidad';
     await prepararDisponibilidad();
+    etapa='preparación de seguridad';
     await prepararSeguridad();
+    etapa='preparación de notificaciones';
     await prepararNotificaciones();
+    etapa='preparación de finanzas';
     await prepararFinanzas();
+    etapa='preparación de alertas';
     await prepararAlertas();
     server=app.listen(PORT, "0.0.0.0", () => {
       console.log(`🚀 Servidor escuchando en http://localhost:${PORT}`);
@@ -66,10 +76,7 @@ process.on("uncaughtException", () => {
     );
     if(!cerrando){pararScheduler=iniciarScheduler();pararAlertas=iniciarAlertasPanel();}
   } catch (err) {
-    console.error(
-      "❌ No se pudo iniciar el servidor (¿MySQL está activo y el .env es correcto?)",
-    );
-    console.error(err.message);
+    console.error(diagnosticoArranque(err,etapa));
     process.exit(1);
   }
 })();

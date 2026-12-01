@@ -7,6 +7,14 @@ import path from 'node:path';
 import {configurarEntornoRailway} from '../../deploy/runtime-env.mjs';
 import {servirFrontend} from '../src/middlewares/frontend.middleware.js';
 import {correoConfigurado,enviarCodigo} from '../src/services/correo.service.js';
+import {diagnosticoArranque} from '../src/utils/diagnostico-arranque.js';
+
+test('Arranque: identifica errores agregados y etapas sin publicar SQL, credenciales ni mensajes internos',()=>{
+  const agregado=new AggregateError([{code:'ECONNREFUSED',message:'password-private'}],'');
+  assert.match(diagnosticoArranque(agregado,'conexión a MySQL'),/ECONNREFUSED/);
+  assert.match(diagnosticoArranque({code:'ER_ACCESS_DENIED_ERROR'},'conexión a MySQL'),/DB_PASSWORD/);
+  assert.doesNotMatch(diagnosticoArranque({message:'password-private SELECT secret FROM usuarios',code:'unknown-private'},'finanzas'),/password-private|SELECT|unknown-private/);
+});
 
 test('Railway conserva secretos y rutas configuradas, exige producción y usa almacenamiento persistente por defecto',()=>{
   const root=path.resolve('qa-release'),env={NODE_ENV:'development',JWT_SECRET:'private-test-only',FRONTEND_URL:'https://roman.example',UPLOADS_PATH:'/data/pictures',COOKIE_SAME_SITE:'none'};
