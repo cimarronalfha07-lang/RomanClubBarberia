@@ -1,26 +1,31 @@
+import { lazy, Suspense } from 'react';
+const ReportsPage = lazy(() => import('./pages/admin/ReportsPage'));
+const FinancePage = lazy(() => import('./pages/admin/FinancePage'));
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { ProtectedRoute } from './routes/ProtectedRoute';
 
 // Público
 import PublicLayout from './layouts/PublicLayout';
 import HomePage from './pages/public/HomePage';
-import BookingPage from './pages/public/BookingPage';
+const BookingPage = lazy(() => import('./pages/public/BookingPage'));
 
 // Admin
-import LoginPage from './pages/admin/LoginPage';
-import AdminLayout from './layouts/AdminLayout';
-import DashboardPage from './pages/admin/DashboardPage';
-import AppointmentsPage from './pages/admin/AppointmentsPage';
-import ClientsPage from './pages/admin/ClientsPage';
-import ServicesPage from './pages/admin/ServicesPage';
-import EmployeesPage from './pages/admin/EmployeesPage';
-import GalleryPage from './pages/admin/GalleryPage';
-import InventoryPage from './pages/admin/InventoryPage';
-import ReportsPage from './pages/admin/ReportsPage';
-import WhatsappPage from './pages/admin/WhatsappPage';
+const LoginPage = lazy(() => import('./pages/admin/LoginPage'));
+const AdminLayout = lazy(() => import('./layouts/AdminLayout'));
+const DashboardPage = lazy(() => import('./pages/admin/DashboardPage'));
+const AppointmentsPage = lazy(() => import('./pages/admin/AppointmentsPage'));
+const ClientsPage = lazy(() => import('./pages/admin/ClientsPage'));
+const ServicesPage = lazy(() => import('./pages/admin/ServicesPage'));
+const EmployeesPage = lazy(() => import('./pages/admin/EmployeesPage'));
+const GalleryPage = lazy(() => import('./pages/admin/GalleryPage'));
+const InventoryPage = lazy(() => import('./pages/admin/InventoryPage'));
+const ProfilePage = lazy(() => import('./pages/admin/ProfilePage'));
+const WhatsappPage = lazy(() => import('./pages/admin/WhatsappPage'));
+const NotificationsPage = lazy(() => import('./pages/admin/NotificationsPage'));
 
 export default function App() {
   return (
+    <Suspense fallback={<div role="status" className="flex min-h-[50vh] items-center justify-center text-sm text-gold">Cargando…</div>}>
     <Routes>
       {/* ---- Landing pública ---- */}
       <Route element={<PublicLayout />}>
@@ -44,17 +49,23 @@ export default function App() {
       >
         <Route index element={<DashboardPage />} />
         <Route path="citas" element={<AppointmentsPage />} />
+        <Route path="notificaciones" element={<NotificationsPage />} />
         <Route path="clientes" element={<ClientsPage />} />
-        <Route path="reportes" element={<ReportsPage />} />
+        <Route path="reportes" element={<ProtectedRoute requireAdmin><ReportsPage /></ProtectedRoute>} />
+        <Route path="caja" element={<Navigate to="/admin/citas" replace />} />
+        <Route path="gastos" element={<ProtectedRoute requireAdmin><FinancePage vista="gastos" /></ProtectedRoute>} />
+        <Route path="negocio" element={<Navigate to="/admin" replace />} />
         {/* Solo ADMIN */}
         <Route path="servicios" element={<ProtectedRoute requireAdmin><ServicesPage /></ProtectedRoute>} />
         <Route path="empleados" element={<ProtectedRoute requireAdmin><EmployeesPage /></ProtectedRoute>} />
         <Route path="galeria" element={<ProtectedRoute requireAdmin><GalleryPage /></ProtectedRoute>} />
-        <Route path="whatsapp" element={<ProtectedRoute requireAdmin><WhatsappPage /></ProtectedRoute>} />
-        <Route path="inventario" element={<InventoryPage />} />
+        <Route path="whatsapp" element={<WhatsappPage />} />
+        <Route path="usuario" element={<ProfilePage />} />
+        <Route path="inventario" element={<ProtectedRoute requireAdmin><InventoryPage /></ProtectedRoute>} />
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </Suspense>
   );
 }

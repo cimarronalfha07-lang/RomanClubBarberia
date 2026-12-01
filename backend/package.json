@@ -7,7 +7,16 @@
   "scripts": {
     "dev": "nodemon src/server.js",
     "start": "node src/server.js",
-    "hash": "node src/utils/hash.js"
+    "hash": "node src/utils/hash.js",
+    "test": "node --test --test-concurrency=1 test/panel-financiero.test.js test/periodos-financieros.test.js test/despliegue.test.js test/alertas-panel.test.js test/recordatorios.test.js test/notificaciones-citas.test.js test/whatsapp-envio.test.js test/whatsapp-limpieza.test.js test/metodos-pago.test.js test/finanzas.test.js test/reparto.test.js test/dias-atencion.test.js test/clientes-historial.test.js test/comision-agenda.test.js test/workflows.test.js test/image-variants.test.js test/auth-seguridad.test.js test/auth-sin-excepciones.test.js test/sesiones.test.js test/refuerzo-seguridad.test.js test/tiempo-real.test.js",
+    "correo:verificar": "node scripts/verificar-correo.mjs",
+    "correo:configurar": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/configurar-correo.ps1",
+    "cuenta:correo": "node scripts/asociar-correo.mjs",
+    "backup": "node scripts/backup.mjs",
+    "backup:verificar": "node scripts/backup-verificar.mjs",
+    "check": "eslint src scripts test",
+    "cuenta:crear-admin": "node scripts/crear-admin.mjs",
+    "pretest": "node scripts/asegurar-bd-pruebas.mjs"
   },
   "keywords": [
     "barberia",
@@ -18,19 +27,33 @@
   "author": "Roman Club Barbería",
   "license": "MIT",
   "dependencies": {
-    "@whiskeysockets/baileys": "^6.7.18",
-    "bcrypt": "^5.1.1",
+    "@whiskeysockets/baileys": "7.0.0-rc14",
+    "bcrypt": "^6.0.0",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
     "express": "^4.19.2",
+    "express-rate-limit": "^8.7.5",
+    "helmet": "^8.3.0",
     "jsonwebtoken": "^9.0.2",
     "morgan": "^1.10.0",
-    "multer": "^1.4.5-lts.1",
+    "multer": "^2.5.0",
     "mysql2": "^3.11.0",
+    "nodemailer": "^10.6.1",
     "pino": "^10.3.1",
-    "qrcode": "^1.5.4"
+    "qrcode": "^1.5.4",
+    "sharp": "^0.35.5"
   },
   "devDependencies": {
+    "eslint": "^10.15.0",
+    "globals": "^17.14.0",
     "nodemon": "^3.1.4"
+  },
+  "overrides": {
+    "nodemon": {
+      "minimatch": "^11.0.1"
+    }
+  },
+  "engines": {
+    "node": ">=22.13 <23"
   }
 }

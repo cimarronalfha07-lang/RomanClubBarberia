@@ -2,13 +2,12 @@
 
 export type Rol = 'ADMIN' | 'EMPLEADO';
 export type Estado = 'ACTIVO' | 'INACTIVO';
-export type CategoriaServicio = 'BARBERIA' | 'UÑAS' | 'OTRO';
-export type EstadoCita = 'PENDIENTE' | 'CONFIRMADA' | 'CANCELADA' | 'COMPLETADA' | 'REAGENDADA';
+export type CategoriaServicio = 'BARBERIA' | 'MANICURISMO' | 'OTRO';
+export type EstadoCita = 'PENDIENTE' | 'CANCELADA' | 'COMPLETADA';
 export type Especialidad = 'BARBERO' | 'MANICURISTA' | 'OTRO';
-export type CategoriaInventario = 'BARBERIA' | 'UÑAS' | 'LIMPIEZA' | 'HERRAMIENTA' | 'VENTA' | 'OTRO';
+export type CategoriaInventario = 'BARBERIA' | 'MANICURISMO' | 'LIMPIEZA' | 'HERRAMIENTA' | 'VENTA' | 'OTRO';
 export type TipoMovimiento = 'ENTRADA' | 'SALIDA' | 'AJUSTE' | 'USO_EN_SERVICIO';
-export type MetodoPago = 'EFECTIVO' | 'TRANSFERENCIA' | 'NEQUI' | 'DAVIPLATA' | 'TARJETA' | 'OTRO';
-export type CategoriaGaleria = 'CORTES' | 'BARBA' | 'UÑAS' | 'LOCAL' | 'DESTACADOS' | 'OTRO';
+export type CategoriaGaleria = 'CORTES' | 'BARBA' | 'MANICURISMO' | 'LOCAL' | 'DESTACADOS' | 'OTRO';
 
 export interface Usuario {
   id_usuario: number;
@@ -23,7 +22,9 @@ export interface Usuario {
   foto_url?: string | null;
   hora_apertura?: string | null;
   hora_cierre?: string | null;
+  dias_atencion?: number[];
   puede_completar_citas?: number;
+  comision_configurada?: boolean;
   servicios?: number[];
   fecha_creacion?: string;
 }
@@ -36,8 +37,7 @@ export interface Servicio {
   precio: number;
   duracion_minutos: number;
   imagen_url?: string | null;
-  activo: number;
-  profesionales?: { id_usuario: number; nombre: string; hora_apertura?: string | null; hora_cierre?: string | null }[];
+  profesionales?: { id_usuario: number; nombre: string; hora_apertura?: string | null; hora_cierre?: string | null; dias_atencion?: number[] }[];
 }
 
 export interface Cliente {
@@ -45,10 +45,11 @@ export interface Cliente {
   documento: string;
   nombre: string;
   telefono?: string | null;
-  email?: string | null;
-  notas?: string | null;
   total_citas?: number;
   ultima_visita?: string | null;
+  historial_pagina?: number;
+  historial_limite?: number;
+  historial_paginas?: number;
   historial?: {
     id_cita: number; fecha: string; hora_inicio: string; estado: EstadoCita;
     precio_final?: number | null; precio_estimado?: number | null;
@@ -57,6 +58,7 @@ export interface Cliente {
 }
 
 export interface Cita {
+  productos_total?:number;
   id_cita: number;
   id_cliente?: number | null;
   documento_cliente?: string | null;
@@ -70,14 +72,8 @@ export interface Cita {
   hora_inicio: string;
   hora_fin?: string | null;
   estado: EstadoCita;
-  comentarios_cliente?: string | null;
-  observaciones_internas?: string | null;
   precio_estimado?: number | null;
   precio_final?: number | null;
-  monto_total?: number | null;
-  monto_pagado?: number | null;
-  tipo_pago?: 'NINGUNO' | 'ABONO' | 'TOTAL';
-  estado_pago?: 'NO_APLICA' | 'PENDIENTE' | 'ABONADO' | 'PAGADO' | 'FALLIDO';
   creado_por: string;
   servicio_nombre?: string | null;
   servicio_categoria?: string | null;
@@ -96,6 +92,10 @@ export interface ImagenGaleria {
 }
 
 export interface Producto {
+  area_financiera?: 'BARBERIA'|'MANICURISMO'|'COMPARTIDO';
+  unidades_paquete?:number;
+  presentacion_compra?:string;
+  destino?: 'VENTA'|'CONSUMO'|'AMBOS'|'HERRAMIENTA';
   id_producto: number;
   nombre: string;
   categoria: CategoriaInventario;
@@ -125,6 +125,14 @@ export interface Movimiento {
 export type ConfigSitio = Record<string, string>;
 
 export interface ResumenDashboard {
+  repartoMes: {
+    total: number; paraDueno: number; paraEmpleado: number; sinConfigurar: number; sinRepartir: number;
+    detalle: { id_servicio_realizado: number; id_cita: number | null; fecha_realizado: string;
+      nombre_cliente: string; servicio_nombre: string | null; precio_cobrado: number;
+      paraDueno: number | null; paraEmpleado: number | null; porcentajeDueno: number | null; porcentajeEmpleado: number | null }[];
+  };
+  mes: string;
+  citasMes: { PENDIENTE: number; COMPLETADA: number; CANCELADA: number };
   citasHoy: Record<EstadoCita | 'total', number>;
   ingresoDia: number;
   ingresoMes: number;

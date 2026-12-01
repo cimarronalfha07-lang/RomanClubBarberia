@@ -19,7 +19,7 @@ export default {
         },
       },
       fontFamily: {
-        display: ['"Playfair Display"', 'serif'],
+        display: ['"Playfair Display Variable"', 'serif'],
         sans: ['Poppins', 'system-ui', 'sans-serif'],
       },
       backgroundImage: {

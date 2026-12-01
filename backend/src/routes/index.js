@@ -1,3 +1,6 @@
+import finanzasRoutes from './finanzas.routes.js';
+import tiempoRealRoutes from './tiempo-real.routes.js';
+import alertasRoutes from './alertas.routes.js';
 import { Router } from 'express';
 import authRoutes from './auth.routes.js';
 import usuariosRoutes from './usuarios.routes.js';
@@ -11,9 +14,12 @@ import dashboardRoutes from './dashboard.routes.js';
 import whatsappRoutes from './whatsapp.routes.js';
 
 const router = Router();
+router.use('/eventos', tiempoRealRoutes);
+router.use('/alertas', alertasRoutes);
 
 router.get('/', (_req, res) => res.json({ ok: true, message: 'API Roman Club Barbería 💈' }));
 
+router.use('/finanzas', finanzasRoutes);
 router.use('/auth', authRoutes);
 router.use('/usuarios', usuariosRoutes);
 router.use('/servicios', serviciosRoutes);

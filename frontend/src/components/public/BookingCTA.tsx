@@ -7,12 +7,12 @@ import { formatCOP } from '../../utils/format';
 const tabs: { key: CategoriaServicio | 'TODOS'; label: string }[] = [
   { key: 'TODOS', label: 'Todos' },
   { key: 'BARBERIA', label: 'Barbería' },
-  { key: 'UÑAS', label: 'Uñas' },
+  { key: 'MANICURISMO', label: 'Manicurismo' },
   { key: 'OTRO', label: 'Otros' },
 ];
 
 const pasos = [
-  { n: '1', t: 'Elige tu servicio', d: 'Barbería o uñas' },
+  { n: '1', t: 'Elige tu servicio', d: 'Barbería o manicurismo' },
   { n: '2', t: 'Escoge profesional', d: 'Quién te atiende' },
   { n: '3', t: 'Día y hora', d: 'Ves cupos en vivo' },
   { n: '4', t: 'Confirma', d: 'Te avisamos por WhatsApp' },
@@ -24,15 +24,15 @@ export default function BookingCTA({ servicios, config }: { servicios: Servicio[
   const filtrados = tab === 'TODOS' ? servicios : servicios.filter((s) => s.categoria === tab);
 
   return (
-    <section id="citas" className="border-y border-white/5 bg-ink-900/50 py-24">
-      <div className="mx-auto max-w-7xl px-5">
+    <section id="citas" className="border-y border-white/5 bg-ink-900/50 py-10 sm:py-14 lg:py-16">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="text-center">
           <span className="section-eyebrow">Precios & reservas</span>
           <h2 className="section-title">Reserva tu cita en segundos</h2>
           <p className="mx-auto mt-3 max-w-2xl text-gray-400">Mira nuestros precios y agenda online viendo los cupos disponibles en tiempo real.</p>
         </div>
 
-        <div className="mt-12 grid gap-8 lg:grid-cols-5">
+        <div className="mt-7 grid gap-5 sm:mt-10 sm:gap-8 lg:grid-cols-5">
           {/* Lista de precios */}
           <div className="lg:col-span-3">
             <div className="mb-5 flex flex-wrap gap-2">
@@ -47,21 +47,21 @@ export default function BookingCTA({ servicios, config }: { servicios: Servicio[
             </div>
             <div className="grid gap-2.5 sm:grid-cols-2">
               {filtrados.map((s) => (
-                <div key={s.id_servicio} className="flex items-center justify-between rounded-xl border border-white/5 bg-ink-100/60 px-4 py-3 transition hover:border-gold/30">
+                <div key={s.id_servicio} className="flex items-center justify-between gap-3 rounded-xl border border-white/5 bg-ink-100/60 px-4 py-3 transition hover:border-gold/30">
                   <div>
                     <p className="text-sm font-medium text-white">{s.nombre}</p>
-                    <p className="flex items-center gap-1 text-xs text-gray-500"><Clock className="h-3 w-3" /> {s.duracion_minutos} min</p>
+                    <p className="flex items-center gap-1 text-xs text-gray-400"><Clock className="h-3 w-3" /> {s.duracion_minutos} min</p>
                   </div>
                   <span className="font-display font-bold text-gold">{formatCOP(s.precio)}</span>
                 </div>
               ))}
-              {!filtrados.length && <p className="col-span-2 text-sm text-gray-500">No hay servicios en esta categoría.</p>}
+              {!filtrados.length && <p className="col-span-2 text-sm text-gray-400">No hay servicios en esta categoría.</p>}
             </div>
           </div>
 
           {/* CTA de reserva */}
           <div className="lg:col-span-2">
-            <div className="card-dark relative overflow-hidden p-7">
+            <div className="card-dark relative overflow-hidden p-4 sm:p-7">
               <div className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-gold/10 blur-3xl" />
               <h3 className="font-display text-2xl font-bold text-white">¿List@ para tu cambio de look?</h3>
               <p className="mt-2 text-sm text-gray-400">Agenda en 4 pasos. No necesitas crear cuenta.</p>
@@ -72,7 +72,7 @@ export default function BookingCTA({ servicios, config }: { servicios: Servicio[
                     <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-gold/15 font-bold text-gold">{p.n}</span>
                     <div>
                       <p className="text-sm font-semibold text-white">{p.t}</p>
-                      <p className="text-xs text-gray-500">{p.d}</p>
+                      <p className="text-xs text-gray-400">{p.d}</p>
                     </div>
                   </li>
                 ))}

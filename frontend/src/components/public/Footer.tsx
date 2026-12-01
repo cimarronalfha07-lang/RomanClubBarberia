@@ -5,10 +5,10 @@ export default function Footer({ config }: { config: ConfigSitio }) {
   const year = new Date().getFullYear();
   return (
     <footer id="contacto" className="border-t border-white/10 bg-ink-900">
-      <div className="mx-auto grid max-w-7xl gap-10 px-5 py-14 md:grid-cols-4">
-        <div className="md:col-span-1">
+      <div className="mx-auto grid max-w-7xl gap-7 lg:gap-10 px-4 sm:px-6 lg:px-8 py-10 sm:py-14 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="lg:col-span-1">
           <div className="flex items-center gap-3">
-            <img src="/img/logo.png" alt="Roman Club" className="h-14 w-14 rounded-full ring-1 ring-gold/40" />
+            <img src="/img/logo.webp" alt="Roman Club" className="h-14 w-14 rounded-full ring-1 ring-gold/40" />
             <div>
               <p className="font-display text-lg font-bold text-white">Roman Club</p>
               <p className="text-[10px] uppercase tracking-[0.3em] text-gold">Barbería</p>
@@ -18,7 +18,7 @@ export default function Footer({ config }: { config: ConfigSitio }) {
         </div>
 
         <div>
-          <h4 className="mb-3 font-semibold text-white">Contacto</h4>
+          <h3 className="mb-3 font-semibold text-white">Contacto</h3>
           <ul className="space-y-2 text-sm text-gray-400">
             <li className="flex items-start gap-2"><MapPin className="mt-0.5 h-4 w-4 flex-shrink-0 text-gold" /> {config.direccion || 'Villavicencio, Meta'}</li>
             <li className="flex items-center gap-2"><Phone className="h-4 w-4 text-gold" /> {config.telefono || '—'}</li>
@@ -27,7 +27,7 @@ export default function Footer({ config }: { config: ConfigSitio }) {
         </div>
 
         <div>
-          <h4 className="mb-3 font-semibold text-white">Horarios</h4>
+          <h3 className="mb-3 font-semibold text-white">Horarios</h3>
           <ul className="space-y-2 text-sm text-gray-400">
             {config.horario_semana && <li>{config.horario_semana}</li>}
             {config.horario_sabado && <li>{config.horario_sabado}</li>}
@@ -36,8 +36,8 @@ export default function Footer({ config }: { config: ConfigSitio }) {
         </div>
 
         <div>
-          <h4 className="mb-3 font-semibold text-white">Síguenos</h4>
-          <div className="flex gap-3">
+          <h3 className="mb-3 font-semibold text-white">Síguenos</h3>
+          <div className="flex flex-wrap gap-3">
             {config.instagram && <SocialLink href={config.instagram} label="IG" />}
             {config.facebook && <SocialLink href={config.facebook} label="FB" />}
             {config.tiktok && <SocialLink href={config.tiktok} label="TT" />}
@@ -55,7 +55,7 @@ export default function Footer({ config }: { config: ConfigSitio }) {
         </div>
       </div>
 
-      <div className="border-t border-white/5 py-5 text-center text-xs text-gray-500">
+      <div className="border-t border-white/5 px-4 py-5 text-center text-xs text-gray-400">
         © {year} Roman Club Barbería. Todos los derechos reservados.
       </div>
     </footer>

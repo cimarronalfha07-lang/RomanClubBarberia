@@ -11,12 +11,15 @@ const upload = uploadImage('team');
 router.get('/public/equipo', ctrl.equipoPublic);
 
 // El resto del módulo es solo para ADMIN
+router.get('/me', authRequired, ctrl.obtener);
+router.put('/me', authRequired, upload.single('foto'), ctrl.actualizar);
+
 router.use(authRequired, adminOnly);
 
 router.get('/', ctrl.listar);
 router.post('/', upload.single('foto'), ctrl.crear);
 router.get('/:id', ctrl.obtener);
-router.put('/:id', upload.single('foto'), ctrl.actualizar);
+router.put('/:id/rol', ctrl.cambiarRol);
 router.put('/:id/estado', ctrl.cambiarEstado);
 router.delete('/:id', ctrl.eliminar);
 

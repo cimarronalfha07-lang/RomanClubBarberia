@@ -4,15 +4,15 @@ import { authRequired } from '../middlewares/auth.middleware.js';
 import { adminOnly } from '../middlewares/role.middleware.js';
 
 const router = Router();
-router.use(authRequired);
+router.use(authRequired, adminOnly);
 
-// Productos: gestión solo ADMIN; lectura para usuarios logueados
+// Inventario: consulta y gestión solo ADMIN.
 router.get('/productos', ctrl.listarProductos);
 router.post('/productos', adminOnly, ctrl.crearProducto);
 router.put('/productos/:id', adminOnly, ctrl.actualizarProducto);
 router.delete('/productos/:id', adminOnly, ctrl.eliminarProducto);
 
-// Movimientos: ADMIN o EMPLEADO (registrar uso/salida)
+// Movimientos de inventario: solo ADMIN.
 router.get('/movimientos', ctrl.listarMovimientos);
 router.post('/movimientos', ctrl.crearMovimiento);
 

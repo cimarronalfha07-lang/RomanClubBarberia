@@ -54,7 +54,221 @@
 }
 
 /* Scrollbar discreto */
-::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-track { background: #0a0a0f; }
-::-webkit-scrollbar-thumb { background: #2a2a33; border-radius: 6px; }
-::-webkit-scrollbar-thumb:hover { background: #c9a24b; }
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: #0a0a0f;
+}
+::-webkit-scrollbar-thumb {
+  background: #2a2a33;
+  border-radius: 6px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #c9a24b;
+}
+
+@layer components {
+  .agenda-action {
+    @apply inline-flex items-center gap-1.5 rounded-lg border border-white/15 px-2 py-1.5 text-xs font-medium hover:bg-white/5;
+  }
+  .agenda-nav {
+    @apply min-h-11 min-w-11 rounded-lg border border-white/10 px-2 py-2 text-gray-300 transition hover:border-gold/30 hover:text-gold;
+  }
+}
+input[type='time'],
+input[type='date'] {
+  color-scheme: dark;
+  accent-color: #c9a24b;
+}
+select,
+option {
+  background-color: #101018;
+  color: #e5e7eb;
+}
+
+@layer base {
+  :where(
+    #root,
+    main,
+    section,
+    article,
+    aside,
+    header,
+    footer,
+    nav,
+    form,
+    fieldset,
+    div
+  ) {
+    min-width: 0;
+  }
+  :where(h1, h2, h3, h4, p, li, label) {
+    overflow-wrap: anywhere;
+  }
+  :where(img, video, iframe) {
+    max-width: 100%;
+  }
+  :where(input, textarea, select) {
+    min-width: 0;
+  }
+  :where(button, a, input, textarea, select):focus-visible {
+    outline: 2px solid #c9a24b;
+    outline-offset: 3px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+@layer components {
+  .page-actions {
+    @apply grid w-full grid-cols-1 gap-2 sm:flex sm:w-auto sm:flex-wrap;
+  }
+  .page-actions > button {
+    @apply flex-1 sm:flex-none;
+  }
+  .form-actions {
+    @apply flex flex-wrap justify-end gap-2 pt-2;
+  }
+  .form-actions > button {
+    @apply flex-1 sm:flex-none;
+  }
+  .section-title {
+    font-size: clamp(1.625rem, 4vw, 2.5rem);
+  }
+  .section-eyebrow {
+    @apply text-xs tracking-[0.16em] sm:text-sm sm:tracking-[0.25em];
+  }
+}
+@media (max-width: 639px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='file']),
+  textarea {
+    font-size: 16px;
+  }
+  ::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+  }
+  .btn-gold,
+  .btn-outline {
+    max-width: 100%;
+    min-height: 44px;
+    text-align: center;
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+}
+/* Keep every table field and action available without horizontal scrolling on phones. */
+@container table-space (max-width: 900px) {
+  .responsive-table {
+    display: block;
+    width: 100%;
+  }
+  .responsive-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+  .responsive-table tbody {
+    display: block;
+    width: 100%;
+  }
+  .responsive-table tr {
+    display: block;
+    padding: 0.75rem;
+    border-bottom: 1px solid rgb(255 255 255 / 0.1);
+  }
+  .responsive-table td[data-label] {
+    display: grid;
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+    gap: 0.5rem;
+    align-items: start;
+    padding: 0.5rem 0.25rem;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .responsive-table td[data-label]::before {
+    content: attr(data-label);
+    color: #9ca3af;
+    font-size: 0.75rem;
+    font-weight: 500;
+  }
+  .responsive-table td[data-label] > * {
+    min-width: 0;
+  }
+  .responsive-table td[data-label='Acciones'] > div {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+}
+
+@container table-space (max-width: 900px) {
+  .responsive-table td[data-label='Acciones'] .flex {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+}
+@supports (padding: env(safe-area-inset-bottom)) {
+  body {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
+.responsive-table-container {
+  container-type: inline-size;
+  container-name: table-space;
+}
+
+/* One visual standard for every filter, calendar and time selector. */
+@layer components {
+  .dropdown-trigger {
+    @apply flex min-h-11 w-full min-w-0 items-center justify-between gap-3 rounded-xl border border-white/10 bg-ink-50/60 px-4 py-2.5 text-left text-sm text-gray-100 outline-none transition hover:border-gold/30 focus-visible:border-gold/60 focus-visible:ring-2 focus-visible:ring-gold/30 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .dropdown-panel {
+    @apply fixed z-[130] overflow-y-auto overscroll-contain rounded-xl border border-gold/30 bg-ink-900 shadow-2xl shadow-black/50;
+    scrollbar-color: #c9a24b #101018;
+  }
+  .dropdown-option {
+    @apply flex min-h-11 w-full items-center justify-between gap-2 break-words rounded-lg px-3 py-2.5 text-left text-sm text-gray-200 transition hover:bg-gold/10 focus-visible:bg-gold/15 focus-visible:text-gold disabled:cursor-not-allowed disabled:opacity-40;
+  }
+  .dropdown-option[data-active='true'],
+  .dropdown-option[aria-selected='true'] {
+    @apply bg-gold/15 text-gold;
+  }
+  .dropdown-option[aria-selected='true'] {
+    @apply font-semibold;
+  }
+  .calendar-nav {
+    @apply flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 text-xl text-gray-300 transition hover:border-gold/40 hover:bg-gold/10 hover:text-gold disabled:cursor-not-allowed disabled:opacity-30;
+  }
+  .calendar-weekdays {
+    @apply mb-2 grid grid-cols-7 gap-1 text-center text-[10px] font-medium uppercase text-gray-500;
+  }
+  .calendar-day {
+    @apply aspect-square min-h-8 min-w-0 rounded-lg border border-transparent bg-ink-100 text-xs font-medium text-gray-200 transition enabled:hover:border-gold/40 enabled:hover:bg-gold/15 enabled:hover:text-gold disabled:cursor-not-allowed disabled:bg-transparent disabled:text-gray-600;
+  }
+  .calendar-day[data-state='lleno'] {
+    @apply border-red-500/10 bg-red-500/10 text-red-400 line-through;
+  }
+  .calendar-day[data-selected='true'] {
+    @apply border-gold bg-gold text-ink-900 font-semibold;
+  }
+  .calendar-day[aria-current='date']:not([data-selected='true']) {
+    @apply border-gold/40 text-gold;
+  }
+}

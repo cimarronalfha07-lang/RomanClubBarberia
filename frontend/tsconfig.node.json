@@ -5,7 +5,12 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "allowSyntheticDefaultImports": true,
-    "strict": true
+    "strict": true,
+    "emitDeclarationOnly": true,
+    "outDir": "./node_modules/.cache/vite-config",
+    "tsBuildInfoFile": "./node_modules/.cache/vite-config.tsbuildinfo"
   },
-  "include": ["vite.config.ts"]
+  "include": [
+    "vite.config.ts"
+  ]
 }

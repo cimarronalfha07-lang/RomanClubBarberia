@@ -1,7 +1,28 @@
 // Plantillas de los mensajes de WhatsApp para las citas
 const NEGOCIO = 'Roman Club Barbería';
-const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
-const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const DIAS = [
+  'domingo',
+  'lunes',
+  'martes',
+  'miércoles',
+  'jueves',
+  'viernes',
+  'sábado',
+];
+const MESES = [
+  'enero',
+  'febrero',
+  'marzo',
+  'abril',
+  'mayo',
+  'junio',
+  'julio',
+  'agosto',
+  'septiembre',
+  'octubre',
+  'noviembre',
+  'diciembre',
+];
 
 // "2026-06-30" -> "martes 30 de junio"
 function fechaLarga(fecha) {
@@ -21,7 +42,13 @@ function hora12(h) {
 }
 
 // data: { nombre, fecha, hora, servicios, profesional }
-export function msgConfirmacion({ nombre, fecha, hora, servicios, profesional }) {
+export function msgConfirmacion({
+  nombre,
+  fecha,
+  hora,
+  servicios,
+  profesional,
+}) {
   const serv = servicios ? `\n💈 Servicio: ${servicios}` : '';
   const prof = profesional ? `\n👤 Te atiende: ${profesional}` : '';
   return (
@@ -33,23 +60,34 @@ export function msgConfirmacion({ nombre, fecha, hora, servicios, profesional })
   );
 }
 
-const cop = (n) => Number(n || 0).toLocaleString('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 });
-
-export function msgRecordatorio1h({ nombre, hora, servicios, profesional }) {
+export function msgRecordatorio({
+  nombre,
+  hora,
+  servicios,
+  profesional,
+  minutos,
+}) {
   const serv = servicios ? ` (${servicios})` : '';
   const prof = profesional ? ` con ${profesional}` : '';
-  return (
-    `Hola ${nombre} 👋\n\n` +
-    `Te recordamos tu cita en *${NEGOCIO}* hoy a las *${hora12(hora)}*${serv}${prof}.\n` +
-    `Falta *1 hora*, ¡que no se te olvide! Te esperamos.`
-  );
+  const tiempo = minutos === 60 ? '1 hora' : '25 minutos';
+  return `Hola ${nombre} ⏰\n\nTe recordamos tu cita en *${NEGOCIO}* hoy a las *${hora12(hora)}*${serv}${prof}.\n${minutos === 60 ? 'Falta' : 'Faltan'} aproximadamente *${tiempo}*. ¡Te esperamos!`;
 }
 
-export function msgRecordatorio20m({ nombre, hora, profesional }) {
-  const prof = profesional ? ` con ${profesional}` : '';
-  return (
-    `Hola ${nombre} ⏰\n\n` +
-    `Tu cita en *${NEGOCIO}*${prof} es en *20 minutos* (${hora12(hora)}).\n` +
-    `¡Ya casi! Te esperamos.`
-  );
+export function msgCambioCita({
+  tipo,
+  nombre,
+  fecha,
+  hora,
+  fechaAnterior,
+  horaAnterior,
+  servicios,
+  profesional,
+}) {
+  const cita = `🗓️ ${fechaLarga(fecha)}\n🕒 ${hora12(hora)}`;
+  const detalle = `${servicios ? `\n💈 Servicio: ${servicios}` : ''}${profesional ? `\n👤 Profesional: ${profesional}` : ''}`;
+  if (tipo === 'CANCELADA')
+    return `Hola ${nombre}.\n\nTu cita en *${NEGOCIO}* ha sido *cancelada*.\n${cita}${detalle}\n\nSi deseas reservar nuevamente, escríbenos por aquí.`;
+  if (tipo === 'REAGENDADA')
+    return `Hola ${nombre} 👋\n\nTu cita en *${NEGOCIO}* ha sido *reagendada*.\n\nAntes: ${fechaLarga(fechaAnterior)} a las ${hora12(horaAnterior)}.\n\n*Nueva fecha y hora*\n${cita}${detalle}\n\nLos recordatorios se ajustaron al nuevo horario. ¡Te esperamos!`;
+  return `Hola ${nombre} 👋\n\nTu cita en *${NEGOCIO}* fue *actualizada*. Estos son los datos vigentes:\n${cita}${detalle}\n\nSi tienes alguna duda, respóndenos por aquí.`;
 }

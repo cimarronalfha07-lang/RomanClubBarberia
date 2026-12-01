@@ -1,428 +1,481 @@
-import { pool } from '../config/db.js';
-import { ApiError, asyncHandler } from '../utils/ApiError.js';
-import { upsertCliente } from './clientes.controller.js';
-import { enviarWhatsapp } from '../services/whatsapp.service.js';
-import { msgConfirmacion } from '../services/mensajes.js';
+import { notificarCita } from '../services/alertas-panel.service.js';
+import { atiendeEnFecha } from '../utils/dias-atencion.js';
+import { leerCobro, corregirCobro } from "../services/cobros-citas.service.js";
+import { resolverMetodo } from "../services/metodos-pago.service.js";
+import {
+  registrarOperacion,
+  asegurarComisionConfigurada,
+  guardarComision,
+} from "../services/finanzas.service.js";
+import {
+  registrarCambioCita,
+  procesarNotificaciones,
+} from "../services/notificaciones-citas.service.js";
+import {
+  programarRecordatorios,
+  inicioCita,
+} from "../services/recordatorios.service.js";
+import { pool } from "../config/db.js";
+import { ApiError, asyncHandler } from "../utils/ApiError.js";
+import { upsertCliente } from "./clientes.controller.js";
+import { enviarWhatsapp } from "../services/whatsapp.service.js";
+import { msgConfirmacion } from "../services/mensajes.js";
 
-// Suma minutos a una hora "HH:MM:SS" y devuelve "HH:MM:SS"
-export function sumarMinutos(hora, minutos) {
-  const [h, m, s = 0] = hora.split(':').map(Number);
-  const total = h * 60 + m + Number(minutos);
-  const hh = String(Math.floor(total / 60) % 24).padStart(2, '0');
-  const mm = String(total % 60).padStart(2, '0');
-  const ss = String(s).padStart(2, '0');
-  return `${hh}:${mm}:${ss}`;
+const SELECT_CITA = `SELECT c.*, (SELECT COALESCE(SUM(o.total),0) FROM negocio_operaciones o WHERE o.id_cita=c.id_cita AND o.tipo='VENTA' AND o.anulada=0) AS productos_total, s.nombre AS servicio_nombre, s.categoria AS servicio_categoria,
+ u.nombre AS empleado_nombre,
+ (SELECT GROUP_CONCAT(sv.nombre SEPARATOR ' + ') FROM cita_servicios cs JOIN servicios sv ON sv.id_servicio=cs.id_servicio WHERE cs.id_cita=c.id_cita) AS servicios_nombres
+ FROM citas c LEFT JOIN servicios s ON s.id_servicio=c.id_servicio LEFT JOIN usuarios u ON u.id_usuario=c.id_empleado`;
+const toMin = (hora) => {
+  const [h, m] = String(hora).split(":").map(Number);
+  return h * 60 + m;
+};
+function sumarMinutos(hora, minutos) {
+  const total = toMin(hora) + Number(minutos);
+  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}:00`;
 }
-
-// Verifica si un profesional ya tiene una cita activa que se solape en el horario.
-// Solo cuentan PENDIENTE/CONFIRMADA/REAGENDADA; CANCELADA/COMPLETADA no bloquean.
-export async function hayChoque({ id_empleado, fecha, hora_inicio, hora_fin, excluirId = null }) {
-  if (!id_empleado) return false;
-  const [rows] = await pool.query(`
-    SELECT id_cita FROM citas
-    WHERE id_empleado = ? AND fecha = ?
-      AND estado = 'PENDIENTE'
-      AND (? IS NULL OR id_cita <> ?)
-      AND hora_inicio < ? AND COALESCE(hora_fin, hora_inicio) > ?
-  `, [id_empleado, fecha, excluirId, excluirId, hora_fin, hora_inicio]);
+async function hayChoque(
+  { id_empleado, fecha, hora_inicio, hora_fin, excluirId = null },
+  conn = pool,
+) {
+  const [rows] = await conn.query(
+    `SELECT id_cita FROM citas WHERE id_empleado=? AND fecha=? AND estado='PENDIENTE'
+ AND (? IS NULL OR id_cita<>?) AND hora_inicio<? AND COALESCE(hora_fin,hora_inicio)>?`,
+    [id_empleado, fecha, excluirId, excluirId, hora_fin, hora_inicio],
+  );
   return rows.length > 0;
 }
-
-// Normaliza la lista de servicios de una cita y calcula duración/precio totales.
-// Acepta `servicios` (array de ids) o, por compatibilidad, un único `id_servicio`.
-export async function resolverServicios({ servicios, id_servicio }, conn = pool) {
-  let ids = [];
-  if (Array.isArray(servicios) && servicios.length) ids = servicios.map(Number).filter(Boolean);
-  else if (id_servicio) ids = [Number(id_servicio)];
-  if (!ids.length) return { ids: [], detalles: [], totalDur: 30, totalPrecio: null };
-
-  const [rows] = await conn.query(
-    `SELECT id_servicio, nombre, precio, duracion_minutos FROM servicios WHERE id_servicio IN (${ids.map(() => '?').join(',')})`,
-    ids
+async function resolverServicios(
+  { servicios, id_servicio },
+  conn = pool,
+) {
+  const ids = [
+    ...new Set(
+      (Array.isArray(servicios)
+        ? servicios
+        : id_servicio
+          ? [id_servicio]
+          : []
+      ).map(Number),
+    ),
+  ];
+  if (
+    !ids.length ||
+    ids.length > 20 ||
+    ids.some((id) => !Number.isInteger(id) || id < 1)
+  )
+    throw new ApiError(400, "Selecciona al menos un servicio.");
+  const [detalles] = await conn.query(
+    `SELECT * FROM servicios WHERE id_servicio IN (${ids.map(() => "?").join(",")})`,
+    ids,
   );
-  const map = new Map(rows.map((r) => [r.id_servicio, r]));
-  const detalles = ids.map((id) => map.get(id)).filter(Boolean);
-  const totalDur = detalles.reduce((a, b) => a + (b.duracion_minutos || 0), 0) || 30;
-  const totalPrecio = detalles.reduce((a, b) => a + Number(b.precio || 0), 0);
-  return { ids: detalles.map((d) => d.id_servicio), detalles, totalDur, totalPrecio };
+  if (detalles.length !== ids.length)
+    throw new ApiError(400, "Uno de los servicios no está disponible.");
+  return {
+    detalles,
+    totalDur: detalles.reduce((n, s) => n + s.duracion_minutos, 0),
+    totalPrecio: detalles.reduce((n, s) => n + Number(s.precio), 0),
+  };
 }
-
-// Envía la confirmación por WhatsApp incluyendo el profesional. Si se envía con
-// éxito marca la cita; si WhatsApp está caído, queda pendiente y el scheduler la reintenta.
-async function enviarConfirmacion({ id_cita, telefono_cliente, nombre_cliente, fecha, hora_inicio, id_empleado, detalles }) {
-  try {
-    let profesional = null;
-    if (id_empleado) {
-      const [u] = await pool.query('SELECT nombre FROM usuarios WHERE id_usuario = ?', [id_empleado]);
-      profesional = u[0]?.nombre || null;
-    }
-    const ok = await enviarWhatsapp(telefono_cliente, msgConfirmacion({
-      nombre: nombre_cliente, fecha, hora: hora_inicio,
-      servicios: detalles.map((d) => d.nombre).join(' + '), profesional,
-    }));
-    if (ok) await pool.query('UPDATE citas SET confirmacion_enviada = 1 WHERE id_cita = ?', [id_cita]);
-  } catch { /* no romper el flujo de la cita */ }
+async function guardarCitaServicios(conn, id, detalles) {
+  await conn.query(
+    "INSERT INTO cita_servicios (id_cita,id_servicio,precio,duracion_minutos) VALUES ?",
+    [detalles.map((s) => [id, s.id_servicio, s.precio, s.duracion_minutos])],
+  );
 }
-
-// Si la cita se agenda muy cerca de la hora, omite recordatorios redundantes
-// (ya recibió la confirmación). Devuelve las banderas a marcar como "enviado".
-function flagsRecordatorioCercano(fecha, hora_inicio) {
+async function validarReserva(conn, b, empleado, excluirId = null) {
+  // Serialize bookings for this professional to prevent concurrent reservations taking the same slot.
+  const [users] = await conn.query(
+    "SELECT id_usuario FROM usuarios WHERE id_usuario=? AND estado='ACTIVO' FOR UPDATE",
+    [empleado],
+  );
+  if (!users.length)
+    throw new ApiError(400, "Elige un profesional disponible.");
+  await asegurarComisionConfigurada(conn, empleado);
+  const [perfiles] = await conn.query(
+    "SELECT * FROM empleados_perfiles WHERE id_usuario=?",
+    [empleado],
+  );
+  const perfil = perfiles[0];
+  if (!perfil)
+    throw new ApiError(
+      400,
+      "Configura primero tu profesión, servicios y horario en Usuario.",
+    );
+  const info = await resolverServicios(b, conn);
+  const [asign] = await conn.query(
+    "SELECT id_servicio FROM empleado_servicios WHERE id_usuario=?",
+    [empleado],
+  );
+  const categoria =
+    perfil.especialidad === "BARBERO"
+      ? "BARBERIA"
+      : perfil.especialidad === "MANICURISTA"
+        ? "MANICURISMO"
+        : "OTRO";
+  if (
+    info.detalles.some(
+      (s) =>
+        s.categoria !== categoria ||
+        !asign.some((a) => a.id_servicio === s.id_servicio),
+    )
+  )
+    throw new ApiError(
+      400,
+      "Selecciona servicios que ofrezca este profesional.",
+    );
+  if (
+    !/^\d{4}-\d{2}-\d{2}$/.test(b.fecha || "") ||
+    !/^([01]\d|2[0-3]):[0-5]\d(:00)?$/.test(b.hora_inicio || "")
+  )
+    throw new ApiError(400, "Revisa la fecha y la hora.");
+  const objetivo = inicioCita(b);
+  const fechaReal = new Date(b.fecha + 'T12:00:00Z');
+  if (!Number.isFinite(objetivo) || !Number.isFinite(fechaReal.getTime()) || fechaReal.toISOString().slice(0, 10) !== b.fecha || objetivo <= Date.now())
+    throw new ApiError(400, "Selecciona una fecha y hora futuras.");
+  if (!atiendeEnFecha(b.fecha, perfil.dias_atencion ?? undefined))
+    throw new ApiError(400, "El profesional no atiende ese día. Selecciona uno de sus días de atención.");
+  const inicio = toMin(b.hora_inicio),
+    fin = inicio + info.totalDur;
+  if (inicio < toMin(perfil.hora_apertura) || fin > toMin(perfil.hora_cierre))
+    throw new ApiError(400, "La cita debe quedar dentro de tu jornada.");
+  const hora_fin = sumarMinutos(b.hora_inicio, info.totalDur);
+  if (
+    await hayChoque(
+      {
+        id_empleado: empleado,
+        fecha: b.fecha,
+        hora_inicio: b.hora_inicio,
+        hora_fin,
+        excluirId,
+      },
+      conn,
+    )
+  )
+    throw new ApiError(409, "Ese horario ya está ocupado. Elige otro.");
+  return { ...info, hora_fin };
+}
+async function confirmarWhatsapp(id, b, empleado, detalles) {
   try {
-    const objetivo = new Date(`${String(fecha).slice(0, 10)}T${String(hora_inicio).slice(0, 5)}:00`);
-    const minutos = (objetivo.getTime() - Date.now()) / 60000;
-    return { rec1h: minutos <= 70 ? 1 : 0, rec20m: minutos <= 25 ? 1 : 0 };
-  } catch {
-    return { rec1h: 0, rec20m: 0 };
+    const [[u]] = await pool.query(
+      "SELECT nombre FROM usuarios WHERE id_usuario=?",
+      [empleado],
+    );
+    const ok = await enviarWhatsapp(
+      empleado,
+      b.telefono_cliente,
+      msgConfirmacion({
+        nombre: b.nombre_cliente,
+        fecha: b.fecha,
+        hora: b.hora_inicio,
+        servicios: detalles.map((s) => s.nombre).join(" + "),
+        profesional: u?.nombre,
+      }),
+      {
+        vence: inicioCita(b),
+        vigente: async () => {
+          const [[c]] = await pool.query(
+            "SELECT id_cita FROM citas WHERE id_cita=? AND estado='PENDIENTE' AND fecha=? AND hora_inicio=? AND confirmacion_enviada=0 AND NOT EXISTS (SELECT 1 FROM cita_notificaciones n WHERE n.id_cita=citas.id_cita)",
+            [id, b.fecha, b.hora_inicio],
+          );
+          return !!c;
+        },
+      },
+    );
+    if (ok)
+      await pool.query(
+        "UPDATE citas SET confirmacion_enviada=1 WHERE id_cita=?",
+        [id],
+      );
+  } catch (e) {
+    console.error("Confirmación pendiente:", e.message);
   }
 }
-
-// Inserta las filas en cita_servicios para una cita
-export async function guardarCitaServicios(conn, id_cita, detalles) {
-  if (!detalles.length) return;
-  const values = detalles.map((d) => [id_cita, d.id_servicio, d.precio, d.duracion_minutos]);
-  await conn.query('INSERT INTO cita_servicios (id_cita, id_servicio, precio, duracion_minutos) VALUES ?', [values]);
+async function crearReserva(req, res, publica) {
+  const b = { ...req.body },
+    empleado = publica ? Number(b.id_empleado) : req.user.id;
+  if (!Number.isSafeInteger(empleado) || empleado < 1)
+    throw new ApiError(400, "Elige un profesional disponible.");
+  if (
+    typeof b.nombre_cliente !== "string" ||
+    !b.nombre_cliente.trim() ||
+    b.nombre_cliente.length > 120 ||
+    typeof b.telefono_cliente !== "string" ||
+    b.telefono_cliente.length > 30 ||
+    !/^\+?[\d\s().-]+$/.test(b.telefono_cliente) ||
+    !/^\d{7,15}$/.test(b.telefono_cliente.replace(/\D/g, "")) ||
+    (b.documento_cliente != null &&
+      (typeof b.documento_cliente !== "string" ||
+        b.documento_cliente.length > 40)) ||
+    (publica && !b.documento_cliente?.trim())
+  )
+    throw new ApiError(
+      400,
+      "Revisa el nombre, documento y teléfono de la reserva.",
+    );
+  b.nombre_cliente = b.nombre_cliente.trim();
+  b.telefono_cliente = b.telefono_cliente.trim();
+  b.documento_cliente = b.documento_cliente?.trim();
+  if (!b.nombre_cliente?.trim() || !b.telefono_cliente?.trim())
+    throw new ApiError(400, "Nombre y teléfono son obligatorios.");
+  const conn = await pool.getConnection();
+  let id, info;
+  try {
+    await conn.beginTransaction();
+    info = await validarReserva(conn, b, empleado);
+    const cliente = await upsertCliente(
+      {
+        documento: b.documento_cliente,
+        nombre: b.nombre_cliente,
+        telefono: b.telefono_cliente,
+      },
+      conn,
+      !publica,
+    );
+    const [r] = await conn.query(
+      `INSERT INTO citas (id_cliente,documento_cliente,nombre_cliente,telefono_cliente,id_servicio,id_empleado,fecha,hora_inicio,hora_fin,estado,precio_estimado,creado_por)
+ VALUES (?,?,?,?,?,?,?,?,?,'PENDIENTE',?,?)`,
+      [
+        cliente,
+        b.documento_cliente || null,
+        b.nombre_cliente.trim(),
+        b.telefono_cliente.trim(),
+        info.detalles[0].id_servicio,
+        empleado,
+        b.fecha,
+        b.hora_inicio,
+        info.hora_fin,
+        info.totalPrecio,
+        publica ? "CLIENTE" : req.user.rol,
+      ],
+    );
+    id = r.insertId;
+    await guardarCitaServicios(conn, id, info.detalles);
+    await programarRecordatorios(conn, id, b);
+    await notificarCita(conn, id, 'NUEVA');
+    await conn.commit();
+  } catch (e) {
+    await conn.rollback();
+    throw e;
+  } finally {
+    conn.release();
+  }
+  void confirmarWhatsapp(id, b, empleado, info.detalles);
+  res.status(201).json({ ok: true, id, message: "Cita reservada." });
 }
-
-// La lista incluye los servicios concatenados (varios por cita)
-const SELECT_CITA = `
-  SELECT c.*, s.nombre AS servicio_nombre, s.categoria AS servicio_categoria,
-         u.nombre AS empleado_nombre,
-         (SELECT GROUP_CONCAT(sv.nombre SEPARATOR ' + ')
-            FROM cita_servicios cs JOIN servicios sv ON sv.id_servicio = cs.id_servicio
-           WHERE cs.id_cita = c.id_cita) AS servicios_nombres
-  FROM citas c
-  LEFT JOIN servicios s ON s.id_servicio = c.id_servicio
-  LEFT JOIN usuarios u ON u.id_usuario = c.id_empleado
-`;
-
-// GET /api/citas/disponibilidad?id_empleado=&fecha=&desde=&hasta=
-// Público: devuelve los rangos ocupados (citas activas) para calcular slots libres.
+export const crearPublic = asyncHandler((req, res) =>
+  crearReserva(req, res, true),
+);
+export const crear = asyncHandler((req, res) => crearReserva(req, res, false));
 export const disponibilidad = asyncHandler(async (req, res) => {
   const { id_empleado, fecha, desde, hasta } = req.query;
-  const where = ["estado = 'PENDIENTE'"];
-  const params = [];
-  if (id_empleado) { where.push('id_empleado = ?'); params.push(id_empleado); }
-  if (fecha) { where.push('fecha = ?'); params.push(fecha); }
-  if (desde) { where.push('fecha >= ?'); params.push(desde); }
-  if (hasta) { where.push('fecha <= ?'); params.push(hasta); }
-
+  const profesional = Number(id_empleado);
+  if (!Number.isSafeInteger(profesional) || profesional < 1)
+    throw new ApiError(400, "Indica el profesional.");
+  for (const value of [fecha, desde, hasta]) {
+    if (
+      value !== undefined &&
+      (typeof value !== "string" ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(value) ||
+        !Number.isFinite(Date.parse(value + "T00:00:00Z")) ||
+        new Date(value + "T00:00:00Z").toISOString().slice(0, 10) !== value)
+    )
+      throw new ApiError(400, "Revisa las fechas de disponibilidad.");
+  }
+  const hoy = new Date(),
+    desdePorDefecto = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}-${String(hoy.getDate()).padStart(2, "0")}`;
+  const inicio = desde || fecha || desdePorDefecto;
+  const fin =
+    hasta ||
+    fecha ||
+    new Date(Date.parse(inicio + "T00:00:00Z") + 92 * 86400000)
+      .toISOString()
+      .slice(0, 10);
+  if (fin < inicio || Date.parse(fin) - Date.parse(inicio) > 93 * 86400000)
+    throw new ApiError(400, "Consulta un rango de hasta tres meses.");
+  await asegurarComisionConfigurada(pool, profesional);
+  const w = ["estado='PENDIENTE'", "id_empleado=?"],
+    p = [profesional];
+  for (const [v, sql] of [
+    [fecha, "fecha=?"],
+    [inicio, "fecha>=?"],
+    [fin, "fecha<=?"],
+  ])
+    if (v) {
+      w.push(sql);
+      p.push(v);
+    }
   const [rows] = await pool.query(
-    `SELECT fecha, hora_inicio, hora_fin FROM citas WHERE ${where.join(' AND ')} ORDER BY fecha, hora_inicio`,
-    params
+    `SELECT fecha,hora_inicio,hora_fin FROM citas WHERE ${w.join(" AND ")} ORDER BY fecha,hora_inicio`,
+    p,
   );
   res.json({ ok: true, data: rows });
 });
-
-// POST /api/citas/public - cliente sin login. La reserva queda CONFIRMADA automáticamente.
-export const crearPublic = asyncHandler(async (req, res) => {
-  const { nombre_cliente, telefono_cliente, documento_cliente, email_cliente,
-          servicios, id_servicio, id_empleado, fecha, hora_inicio, comentarios_cliente } = req.body;
-  if (!nombre_cliente || !telefono_cliente || !fecha || !hora_inicio) {
-    throw new ApiError(400, 'Nombre, teléfono, fecha y hora son obligatorios.');
-  }
-
-  const { detalles, totalDur, totalPrecio } = await resolverServicios({ servicios, id_servicio });
-  const hora_fin = sumarMinutos(hora_inicio, totalDur);
-
-  // Si eligió profesional, evita que tomen un horario ya ocupado
-  if (id_empleado && await hayChoque({ id_empleado, fecha, hora_inicio, hora_fin })) {
-    throw new ApiError(409, 'Ese horario acaba de ser tomado. Por favor elige otro.');
-  }
-
-  const conn = await pool.getConnection();
-  try {
-    await conn.beginTransaction();
-    const id_cliente = await upsertCliente(
-      { documento: documento_cliente, nombre: nombre_cliente, telefono: telefono_cliente, email: email_cliente },
-      conn
-    );
-    const [r] = await conn.query(`
-      INSERT INTO citas
-        (id_cliente, documento_cliente, nombre_cliente, telefono_cliente, id_servicio, id_empleado, fecha, hora_inicio, hora_fin,
-         estado, comentarios_cliente, precio_estimado, creado_por)
-      VALUES (?,?,?,?,?,?,?,?,?, 'PENDIENTE', ?, ?, 'CLIENTE')
-    `, [id_cliente, documento_cliente || null, nombre_cliente, telefono_cliente, detalles[0]?.id_servicio || null,
-        id_empleado || null, fecha, hora_inicio, hora_fin, comentarios_cliente || null, totalPrecio]);
-    await guardarCitaServicios(conn, r.insertId, detalles);
-    // Omite recordatorios si la cita es muy próxima (evita mensajes seguidos)
-    const fl = flagsRecordatorioCercano(fecha, hora_inicio);
-    if (fl.rec1h || fl.rec20m) {
-      await conn.query('UPDATE citas SET recordatorio_1h_enviado = ?, recordatorio_20m_enviado = ? WHERE id_cita = ?',
-        [fl.rec1h, fl.rec20m, r.insertId]);
-    }
-    await conn.commit();
-    // Mensaje de confirmación por WhatsApp (no bloquea la respuesta)
-    enviarConfirmacion({ id_cita: r.insertId, telefono_cliente, nombre_cliente, fecha, hora_inicio, id_empleado, detalles });
-    res.status(201).json({ ok: true, id: r.insertId, message: '¡Tu solicitud de cita fue enviada! Te confirmaremos pronto.' });
-  } catch (e) {
-    await conn.rollback();
-    throw e;
-  } finally {
-    conn.release();
-  }
+// Checkout exposes only saleable products, never purchase costs or inventory history.
+export const productosVenta = asyncHandler(async (_req, res) => {
+  const [rows] = await pool.query(
+    "SELECT id_producto,nombre,categoria,unidad,destino,precio_venta,stock_actual FROM inventario_productos WHERE activo=1 AND destino IN ('VENTA','AMBOS') ORDER BY nombre",
+  );
+  res.json({ ok: true, data: rows });
 });
-
-// GET /api/citas - ADMIN ve todas; EMPLEADO solo las suyas. Filtros opcionales.
 export const listar = asyncHandler(async (req, res) => {
-  const { estado, fecha, desde, hasta } = req.query;
-  const where = [];
-  const params = [];
-
-  if (req.user.rol === 'EMPLEADO') { where.push('c.id_empleado = ?'); params.push(req.user.id); }
-  if (estado) { where.push('c.estado = ?'); params.push(estado); }
-  if (fecha) { where.push('c.fecha = ?'); params.push(fecha); }
-  if (desde) { where.push('c.fecha >= ?'); params.push(desde); }
-  if (hasta) { where.push('c.fecha <= ?'); params.push(hasta); }
-
-  const sql = `${SELECT_CITA} ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
-               ORDER BY c.fecha ASC, c.hora_inicio ASC`;
-  const [rows] = await pool.query(sql, params);
+  let empleado = req.user.id;
+  if (req.query.id_empleado !== undefined) {
+    if (typeof req.query.id_empleado !== "string" || !/^\d+$/.test(req.query.id_empleado))
+      throw new ApiError(400, "Selecciona un empleado válido.");
+    const solicitado = Number(req.query.id_empleado);
+    if (!Number.isSafeInteger(solicitado) || solicitado < 1)
+      throw new ApiError(400, "Selecciona un empleado válido.");
+    if (solicitado !== req.user.id) {
+      if (req.user.rol !== "ADMIN")
+        throw new ApiError(403, "Solo puedes consultar tus propias citas.");
+      const [[usuario]] = await pool.query(
+        "SELECT id_usuario FROM usuarios WHERE id_usuario=? AND rol='EMPLEADO'",
+        [solicitado],
+      );
+      if (!usuario) throw new ApiError(404, "Empleado no encontrado.");
+      empleado = solicitado;
+    }
+  }
+  const w = ["c.id_empleado=?"],
+    p = [empleado];
+  for (const [key, sql] of [
+    ["estado", "c.estado=?"],
+    ["fecha", "c.fecha=?"],
+    ["desde", "c.fecha>=?"],
+    ["hasta", "c.fecha<=?"],
+  ])
+    if (req.query[key]) {
+      w.push(sql);
+      p.push(req.query[key]);
+    }
+  const [rows] = await pool.query(
+    `${SELECT_CITA} WHERE ${w.join(" AND ")} ORDER BY c.fecha,c.hora_inicio`,
+    p,
+  );
   res.json({ ok: true, data: rows });
 });
-
-// GET /api/citas/:id
 export const obtener = asyncHandler(async (req, res) => {
-  const [rows] = await pool.query(`${SELECT_CITA} WHERE c.id_cita = ?`, [req.params.id]);
-  const cita = rows[0];
-  if (!cita) throw new ApiError(404, 'Cita no encontrada.');
-  if (req.user.rol === 'EMPLEADO' && cita.id_empleado !== req.user.id) {
-    throw new ApiError(403, 'No puedes ver esta cita.');
-  }
-  const [servs] = await pool.query('SELECT id_servicio FROM cita_servicios WHERE id_cita = ?', [cita.id_cita]);
-  cita.servicios = servs.map((s) => s.id_servicio);
-  res.json({ ok: true, data: cita });
-});
-
-// POST /api/citas - creación manual desde el panel
-export const crear = asyncHandler(async (req, res) => {
-  const {
-    nombre_cliente, telefono_cliente, documento_cliente, email_cliente, servicios, id_servicio, id_empleado,
-    fecha, hora_inicio, estado = 'PENDIENTE', comentarios_cliente,
-    observaciones_internas, precio_estimado,
-  } = req.body;
-  if (!nombre_cliente || !telefono_cliente || !fecha || !hora_inicio) {
-    throw new ApiError(400, 'Nombre, teléfono, fecha y hora son obligatorios.');
-  }
-
-  const { detalles, totalDur, totalPrecio } = await resolverServicios({ servicios, id_servicio });
-  const hora_fin = sumarMinutos(hora_inicio, totalDur);
-
-  if (await hayChoque({ id_empleado, fecha, hora_inicio, hora_fin })) {
-    throw new ApiError(409, 'El profesional ya tiene una cita en ese horario.');
-  }
-
-  const conn = await pool.getConnection();
-  try {
-    await conn.beginTransaction();
-    const id_cliente = await upsertCliente(
-      { documento: documento_cliente, nombre: nombre_cliente, telefono: telefono_cliente, email: email_cliente },
-      conn
-    );
-    const [r] = await conn.query(`
-      INSERT INTO citas
-        (id_cliente, documento_cliente, nombre_cliente, telefono_cliente, id_servicio, id_empleado, fecha, hora_inicio, hora_fin,
-         estado, comentarios_cliente, observaciones_internas, precio_estimado, creado_por)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-    `, [id_cliente, documento_cliente || null, nombre_cliente, telefono_cliente, detalles[0]?.id_servicio || null, id_empleado || null,
-        fecha, hora_inicio, hora_fin, estado, comentarios_cliente || null, observaciones_internas || null,
-        precio_estimado ?? totalPrecio, req.user.rol]);
-    await guardarCitaServicios(conn, r.insertId, detalles);
-    const fl = flagsRecordatorioCercano(fecha, hora_inicio);
-    if (fl.rec1h || fl.rec20m) {
-      await conn.query('UPDATE citas SET recordatorio_1h_enviado = ?, recordatorio_20m_enviado = ? WHERE id_cita = ?',
-        [fl.rec1h, fl.rec20m, r.insertId]);
-    }
-    await conn.commit();
-    enviarConfirmacion({ id_cita: r.insertId, telefono_cliente, nombre_cliente, fecha, hora_inicio, id_empleado, detalles });
-    res.status(201).json({ ok: true, id: r.insertId, message: 'Cita creada.' });
-  } catch (e) {
-    await conn.rollback();
-    throw e;
-  } finally {
-    conn.release();
-  }
-});
-
-// PUT /api/citas/:id - edición general (ADMIN)
-export const actualizar = asyncHandler(async (req, res) => {
-  const { id } = req.params;
-  const [exist] = await pool.query('SELECT * FROM citas WHERE id_cita = ?', [id]);
-  const actual = exist[0];
-  if (!actual) throw new ApiError(404, 'Cita no encontrada.');
-
-  const b = req.body;
-  const fecha = b.fecha ?? actual.fecha;
-  const hora_inicio = b.hora_inicio ?? actual.hora_inicio;
-  const id_empleado = b.id_empleado !== undefined ? b.id_empleado : actual.id_empleado;
-
-  // ¿Cambian los servicios? (array nuevo o id_servicio suelto)
-  const cambiaServicios = b.servicios !== undefined || b.id_servicio !== undefined;
-  let nuevaInfo = null;
-  if (cambiaServicios) {
-    nuevaInfo = await resolverServicios({ servicios: b.servicios, id_servicio: b.id_servicio });
-  }
-  const hora_fin = (b.hora_inicio || cambiaServicios)
-    ? sumarMinutos(hora_inicio, nuevaInfo ? nuevaInfo.totalDur : await duracionActual(id))
-    : actual.hora_fin;
-
-  if (await hayChoque({ id_empleado, fecha, hora_inicio, hora_fin, excluirId: id })) {
-    throw new ApiError(409, 'El profesional ya tiene una cita en ese horario.');
-  }
-
-  const conn = await pool.getConnection();
-  try {
-    await conn.beginTransaction();
-    const id_servicio_primario = nuevaInfo ? (nuevaInfo.detalles[0]?.id_servicio || null) : actual.id_servicio;
-    const precio_estimado = b.precio_estimado ?? (nuevaInfo ? nuevaInfo.totalPrecio : actual.precio_estimado);
-
-    await conn.query(`
-      UPDATE citas SET
-        nombre_cliente = COALESCE(?, nombre_cliente),
-        telefono_cliente = COALESCE(?, telefono_cliente),
-        documento_cliente = COALESCE(?, documento_cliente),
-        id_servicio = ?, id_empleado = ?, fecha = ?, hora_inicio = ?, hora_fin = ?,
-        estado = COALESCE(?, estado),
-        comentarios_cliente = COALESCE(?, comentarios_cliente),
-        observaciones_internas = COALESCE(?, observaciones_internas),
-        precio_estimado = ?
-      WHERE id_cita = ?
-    `, [b.nombre_cliente ?? null, b.telefono_cliente ?? null, b.documento_cliente ?? null,
-        id_servicio_primario, id_empleado, fecha, hora_inicio, hora_fin, b.estado ?? null,
-        b.comentarios_cliente ?? null, b.observaciones_internas ?? null, precio_estimado, id]);
-
-    if (nuevaInfo) {
-      await conn.query('DELETE FROM cita_servicios WHERE id_cita = ?', [id]);
-      await guardarCitaServicios(conn, id, nuevaInfo.detalles);
-    }
-    await conn.commit();
-    res.json({ ok: true, message: 'Cita actualizada.' });
-  } catch (e) {
-    await conn.rollback();
-    throw e;
-  } finally {
-    conn.release();
-  }
-});
-
-// Suma de duración de los servicios actuales de una cita (fallback al reagendar/editar)
-async function duracionActual(id_cita) {
-  const [rows] = await pool.query('SELECT COALESCE(SUM(duracion_minutos),30) AS dur FROM cita_servicios WHERE id_cita = ?', [id_cita]);
-  return rows[0]?.dur || 30;
-}
-
-// Helper para cambios de estado simples
-async function setEstado(id, estado) {
-  const [r] = await pool.query('UPDATE citas SET estado = ? WHERE id_cita = ?', [estado, id]);
-  if (!r.affectedRows) throw new ApiError(404, 'Cita no encontrada.');
-}
-
-// PUT /api/citas/:id/confirmar (ADMIN) - opcional asigna profesional
-export const confirmar = asyncHandler(async (req, res) => {
-  const { id } = req.params;
-  const { id_empleado } = req.body;
-  const [exist] = await pool.query('SELECT * FROM citas WHERE id_cita = ?', [id]);
-  const c = exist[0];
-  if (!c) throw new ApiError(404, 'Cita no encontrada.');
-
-  const emp = id_empleado ?? c.id_empleado;
-  if (await hayChoque({ id_empleado: emp, fecha: c.fecha, hora_inicio: c.hora_inicio, hora_fin: c.hora_fin, excluirId: id })) {
-    throw new ApiError(409, 'El profesional ya tiene una cita confirmada en ese horario.');
-  }
-  await pool.query('UPDATE citas SET estado = "CONFIRMADA", id_empleado = ? WHERE id_cita = ?', [emp || null, id]);
-  res.json({ ok: true, message: 'Cita confirmada.' });
-});
-
-// PUT /api/citas/:id/cancelar (ADMIN)
-export const cancelar = asyncHandler(async (req, res) => {
-  if (req.body.observaciones_internas) {
-    await pool.query('UPDATE citas SET observaciones_internas = ? WHERE id_cita = ?',
-      [req.body.observaciones_internas, req.params.id]);
-  }
-  await setEstado(req.params.id, 'CANCELADA');
-  res.json({ ok: true, message: 'Cita cancelada.' });
-});
-
-// PUT /api/citas/:id/reagendar (ADMIN)
-export const reagendar = asyncHandler(async (req, res) => {
-  const { id } = req.params;
-  const { fecha, hora_inicio, id_empleado } = req.body;
-  if (!fecha || !hora_inicio) throw new ApiError(400, 'Nueva fecha y hora son obligatorias.');
-
-  const [exist] = await pool.query('SELECT * FROM citas WHERE id_cita = ?', [id]);
-  const c = exist[0];
-  if (!c) throw new ApiError(404, 'Cita no encontrada.');
-
-  const emp = id_empleado ?? c.id_empleado;
-  const hora_fin = sumarMinutos(hora_inicio, await duracionActual(id));
-  if (await hayChoque({ id_empleado: emp, fecha, hora_inicio, hora_fin, excluirId: id })) {
-    throw new ApiError(409, 'El profesional ya tiene una cita en ese horario.');
-  }
-
-  await pool.query(
-    'UPDATE citas SET fecha = ?, hora_inicio = ?, hora_fin = ?, id_empleado = ?, estado = "REAGENDADA" WHERE id_cita = ?',
-    [fecha, hora_inicio, hora_fin, emp || null, id]
+  const [rows] = await pool.query(
+    `${SELECT_CITA} WHERE c.id_cita=? AND c.id_empleado=?`,
+    [req.params.id, req.user.id],
   );
-  res.json({ ok: true, message: 'Cita reagendada.' });
+  if (!rows[0]) throw new ApiError(404, "Cita no encontrada.");
+  const [servicios] = await pool.query(
+    "SELECT id_servicio FROM cita_servicios WHERE id_cita=?",
+    [req.params.id],
+  );
+  res.json({
+    ok: true,
+    data: { ...rows[0], servicios: servicios.map((s) => s.id_servicio) },
+  });
 });
-
-// PUT /api/citas/:id/completar - registra servicio realizado e ingreso
-export const completar = asyncHandler(async (req, res) => {
-  const { id } = req.params;
-  const { precio_final, metodo_pago = 'EFECTIVO', observaciones } = req.body;
-
-  const [exist] = await pool.query('SELECT * FROM citas WHERE id_cita = ?', [id]);
-  const c = exist[0];
-  if (!c) throw new ApiError(404, 'Cita no encontrada.');
-
-  // Un EMPLEADO solo completa sus propias citas y si tiene permiso
-  if (req.user.rol === 'EMPLEADO') {
-    if (c.id_empleado !== req.user.id) throw new ApiError(403, 'No puedes completar esta cita.');
-    const [perfil] = await pool.query('SELECT puede_completar_citas FROM empleados_perfiles WHERE id_usuario = ?', [req.user.id]);
-    if (!perfil[0]?.puede_completar_citas) throw new ApiError(403, 'No tienes permiso para completar citas.');
+// A receipt belongs to the appointment's professional, including administrators.
+export const obtenerCobro = asyncHandler(async (req, res) => {
+  res.json({
+    ok: true,
+    data: await leerCobro(pool, req.params.id, req.user.id),
+  });
+});
+export const editarCobro = asyncHandler(async (req, res) => {
+  const conn = await pool.getConnection();
+  try {
+    await conn.query("SET TRANSACTION ISOLATION LEVEL READ COMMITTED");
+    await conn.beginTransaction();
+    await corregirCobro(conn, req.params.id, req.user, req.body);
+    await conn.commit();
+    res.json({ ok: true, message: "Cobro corregido." });
+  } catch (e) {
+    await conn.rollback();
+    if (e.code === "ER_DUP_ENTRY")
+      throw new ApiError(
+        409,
+        "La corrección ya fue registrada. Vuelve a abrir el cobro.",
+      );
+    throw e;
+  } finally {
+    conn.release();
   }
-
-  // Precio cobrado: el que ingresa quien completa, o el estimado de la cita
-  const precio = precio_final ?? c.precio_final ?? c.precio_estimado ?? 0;
-  const empleadoFinal = c.id_empleado ?? (req.user.rol === 'EMPLEADO' ? req.user.id : null);
-
+});
+function despacharNotificaciones(req) {
+  void (
+    req.app.locals.procesarNotificaciones || procesarNotificaciones
+  )().catch((e) => console.error("Avisos de cambios de cita:", e.message));
+}
+export const actualizar = asyncHandler(async (req, res) => {
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
-    await conn.query(
-      'UPDATE citas SET estado = "COMPLETADA", precio_final = ?, id_empleado = COALESCE(id_empleado, ?) WHERE id_cita = ?',
-      [precio, empleadoFinal, id]
+    const [[old]] = await conn.query(
+      "SELECT * FROM citas WHERE id_cita=? AND id_empleado=? FOR UPDATE",
+      [req.params.id, req.user.id],
     );
-
-    // Un registro de servicio_realizado por cada servicio de la cita,
-    // repartiendo el precio cobrado total proporcionalmente a cada servicio.
-    const [servs] = await conn.query('SELECT id_servicio, precio FROM cita_servicios WHERE id_cita = ?', [id]);
-    if (servs.length) {
-      const sumaPrecios = servs.reduce((a, s) => a + Number(s.precio || 0), 0);
-      let acumulado = 0;
-      for (let i = 0; i < servs.length; i++) {
-        const s = servs[i];
-        let parte;
-        if (i === servs.length - 1) parte = precio - acumulado; // el último ajusta el redondeo
-        else {
-          parte = sumaPrecios > 0 ? Math.round(precio * (Number(s.precio) / sumaPrecios)) : Math.round(precio / servs.length);
-          acumulado += parte;
-        }
-        await conn.query(`
-          INSERT INTO servicios_realizados
-            (id_cita, id_servicio, id_empleado, nombre_cliente, telefono_cliente, precio_cobrado, metodo_pago, observaciones)
-          VALUES (?,?,?,?,?,?,?,?)
-        `, [id, s.id_servicio, empleadoFinal, c.nombre_cliente, c.telefono_cliente, parte, metodo_pago, observaciones || null]);
-      }
-    } else {
-      await conn.query(`
-        INSERT INTO servicios_realizados
-          (id_cita, id_servicio, id_empleado, nombre_cliente, telefono_cliente, precio_cobrado, metodo_pago, observaciones)
-        VALUES (?,?,?,?,?,?,?,?)
-      `, [id, c.id_servicio, empleadoFinal, c.nombre_cliente, c.telefono_cliente, precio, metodo_pago, observaciones || null]);
-    }
-
+    if (!old) throw new ApiError(404, "Cita no encontrada.");
+    if (old.estado !== "PENDIENTE")
+      throw new ApiError(409, "Solo puedes editar citas pendientes.");
+    const [actuales] = await conn.query(
+      "SELECT id_servicio FROM cita_servicios WHERE id_cita=?",
+      [old.id_cita],
+    );
+    const b = { ...old, ...req.body, id_empleado: old.id_empleado };
+    if (
+      req.body.servicios === undefined &&
+      req.body.id_servicio === undefined &&
+      actuales.length
+    )
+      b.servicios = actuales.map((s) => s.id_servicio);
+    const info = await validarReserva(conn, b, req.user.id, old.id_cita);
+    if (!b.nombre_cliente?.trim() || !b.telefono_cliente?.trim())
+      throw new ApiError(400, "Nombre y teléfono son obligatorios.");
+    b.nombre_cliente = b.nombre_cliente.trim();
+    b.telefono_cliente = b.telefono_cliente.trim();
+    const reagendada = inicioCita(old) !== inicioCita(b);
+    const ids = (values) =>
+      values
+        .map(Number)
+        .sort((a, b) => a - b)
+        .join(",");
+    const cambio =
+      reagendada ||
+      old.nombre_cliente !== b.nombre_cliente ||
+      old.telefono_cliente !== b.telefono_cliente ||
+      (old.documento_cliente || "") !== (b.documento_cliente || "") ||
+      old.hora_fin !== info.hora_fin ||
+      Number(old.precio_estimado) !== info.totalPrecio ||
+      ids(actuales.map((s) => s.id_servicio)) !==
+        ids(info.detalles.map((s) => s.id_servicio));
+    await conn.query(
+      `UPDATE citas SET nombre_cliente=?,telefono_cliente=?,documento_cliente=?,id_servicio=?,fecha=?,hora_inicio=?,hora_fin=?,precio_estimado=? WHERE id_cita=?`,
+      [
+        b.nombre_cliente,
+        b.telefono_cliente,
+        b.documento_cliente || null,
+        info.detalles[0].id_servicio,
+        b.fecha,
+        b.hora_inicio,
+        info.hora_fin,
+        info.totalPrecio,
+        old.id_cita,
+      ],
+    );
+    await conn.query("DELETE FROM cita_servicios WHERE id_cita=?", [
+      old.id_cita,
+    ]);
+    await guardarCitaServicios(conn, old.id_cita, info.detalles);
+    if (reagendada) await programarRecordatorios(conn, old.id_cita, b);
+    if (cambio)
+      await registrarCambioCita(
+        conn,
+        old.id_cita,
+        b,
+        reagendada ? "REAGENDADA" : "ACTUALIZADA",
+        old,
+        req.user.nombre,
+        info.detalles.map((s) => s.nombre).join(" + "),
+      );
+    if (cambio) await notificarCita(conn, old.id_cita, reagendada ? 'REAGENDADA' : 'ACTUALIZADA');
     await conn.commit();
-    res.json({ ok: true, message: 'Cita completada y registrada como servicio realizado.' });
+    despacharNotificaciones(req);
+    res.json({ ok: true, message: "Cita actualizada." });
   } catch (e) {
     await conn.rollback();
     throw e;
@@ -430,10 +483,134 @@ export const completar = asyncHandler(async (req, res) => {
     conn.release();
   }
 });
-
-// DELETE /api/citas/:id (ADMIN)
+export const cancelar = asyncHandler(async (req, res) => {
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [[c]] = await conn.query(
+      "SELECT * FROM citas WHERE id_cita=? AND id_empleado=? AND estado='PENDIENTE' FOR UPDATE",
+      [req.params.id, req.user.id],
+    );
+    if (!c) throw new ApiError(404, "Cita pendiente no encontrada.");
+    const [servicios] = await conn.query(
+      "SELECT s.nombre FROM cita_servicios cs JOIN servicios s ON s.id_servicio=cs.id_servicio WHERE cs.id_cita=?",
+      [c.id_cita],
+    );
+    await conn.query("UPDATE citas SET estado='CANCELADA' WHERE id_cita=?", [
+      c.id_cita,
+    ]);
+    await conn.query(
+      "UPDATE cita_recordatorios SET estado='OMITIDO' WHERE id_cita=? AND estado IN ('PENDIENTE','ENVIANDO')",
+      [c.id_cita],
+    );
+    await registrarCambioCita(
+      conn,
+      c.id_cita,
+      c,
+      "CANCELADA",
+      c,
+      req.user.nombre,
+      servicios.map((s) => s.nombre).join(" + "),
+    );
+    await notificarCita(conn, c.id_cita, 'CANCELADA');
+    await conn.commit();
+    despacharNotificaciones(req);
+    res.json({ ok: true, message: "Cita cancelada." });
+  } catch (e) {
+    await conn.rollback();
+    throw e;
+  } finally {
+    conn.release();
+  }
+});
+export const completar = asyncHandler(async (req, res) => {
+  const precio = req.body.precio_final;
+  if (
+    precio !== undefined &&
+    (!Number.isFinite(Number(precio)) || Number(precio) < 0)
+  )
+    throw new ApiError(400, "Precio inválido.");
+  const metodo = req.body.metodo_pago || "EFECTIVO";
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [[c]] = await conn.query(
+      "SELECT * FROM citas WHERE id_cita=? AND id_empleado=? FOR UPDATE",
+      [req.params.id, req.user.id],
+    );
+    if (!c) throw new ApiError(404, "Cita no encontrada.");
+    if (c.estado !== "PENDIENTE")
+      throw new ApiError(409, "La cita ya fue completada o cancelada.");
+    const pago = await resolverMetodo(conn, metodo);
+    const total = Number(precio ?? c.precio_estimado ?? 0);
+    await conn.query(
+      "UPDATE citas SET estado='COMPLETADA',precio_final=? WHERE id_cita=?",
+      [total, c.id_cita],
+    );
+    const [servs] = await conn.query(
+      "SELECT id_servicio,precio FROM cita_servicios WHERE id_cita=?",
+      [c.id_cita],
+    );
+    if (!servs.length)
+      servs.push({ id_servicio: c.id_servicio, precio: total });
+    const suma = servs.reduce((n, s) => n + Number(s.precio), 0);
+    let acumulado = 0;
+    for (let i = 0; i < servs.length; i++) {
+      const s = servs[i],
+        parte =
+          i === servs.length - 1
+            ? Math.round((total - acumulado) * 100) / 100
+            : Math.round(
+                (suma
+                  ? (total * Number(s.precio)) / suma
+                  : total / servs.length) * 100,
+              ) / 100;
+      acumulado += parte;
+      await conn.query(
+        "INSERT INTO servicios_realizados (id_cita,id_servicio,id_empleado,nombre_cliente,telefono_cliente,precio_cobrado,metodo_pago,metodo_detalle) VALUES (?,?,?,?,?,?,?,?)",
+        [
+          c.id_cita,
+          s.id_servicio,
+          req.user.id,
+          c.nombre_cliente,
+          c.telefono_cliente,
+          parte,
+          pago.codigo,
+          JSON.stringify(pago),
+        ],
+      );
+    }
+    await guardarComision(conn, c.id_cita, req.user.id);
+    if (req.body.productos?.length)
+      await registrarOperacion(
+        conn,
+        req.user,
+        {
+          tipo: "VENTA",
+          clave: "cita-productos-" + c.id_cita,
+          items: req.body.productos,
+          metodo,
+          concepto: "Productos · " + c.nombre_cliente,
+        },
+        c.id_cita,
+      );
+    await notificarCita(conn, c.id_cita, 'COBRADA');
+    await conn.commit();
+    res.json({ ok: true, message: "Cita completada." });
+  } catch (e) {
+    await conn.rollback();
+    throw e;
+  } finally {
+    conn.release();
+  }
+});
 export const eliminar = asyncHandler(async (req, res) => {
-  const [r] = await pool.query('DELETE FROM citas WHERE id_cita = ?', [req.params.id]);
-  if (!r.affectedRows) throw new ApiError(404, 'Cita no encontrada.');
-  res.json({ ok: true, message: 'Cita eliminada.' });
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [r] = await conn.query("DELETE FROM citas WHERE id_cita=? AND id_empleado=? AND estado<>'COMPLETADA'",[req.params.id,req.user.id]);
+    if(!r.affectedRows)throw new ApiError(404,'Cita no encontrada o ya completada.');
+    await conn.query("UPDATE alertas_panel SET resuelta_utc=UTC_TIMESTAMP(3),activa_clave=NULL WHERE origen_tipo='CITA' AND origen_id=? AND resuelta_utc IS NULL",[req.params.id]);
+    await conn.commit();res.json({ok:true,message:'Cita eliminada.'});
+  }catch(e){await conn.rollback();throw e;}finally{conn.release();}
 });

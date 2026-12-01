@@ -1,177 +1,557 @@
-import { useEffect, useState } from 'react';
-import { usuariosApi, serviciosApi } from '../../services';
-import { getApiError } from '../../services/api';
-import type { Servicio, Usuario } from '../../types';
-import { useToast } from '../../components/Toast';
-import { Badge, Button, Card, EmptyState, Input, LoadingSpinner, Select, Textarea } from '../../components/ui';
-import { Modal, ConfirmDialog } from '../../components/Modal';
-import { ImageUploader } from '../../components/ImageUploader';
-import { useAuth } from '../../services/AuthContext';
-import { resolveImg } from '../../utils/format';
-import { Phone, Pause, Play, Trash2 } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import Propietarios from '../../components/Propietarios';
+import { useLiveQuery } from '../../services/tiempo-real';
+import { Comision } from '../../components/FinancialForms';
+import { finanzasApi, type DatosFinanzas } from '../../services/finanzas';
+import { DIAS_ATENCION } from '../../components/DiasAtencion';
+import { DIAS_ATENCION_DEFAULT } from '../../utils/horario';
+import { useEffect, useState, type ReactNode } from "react";
+import { usuariosApi, serviciosApi } from "../../services";
+import { getApiError } from "../../services/api";
+import type { Servicio, Usuario } from "../../types";
+import { useToast } from "../../components/Toast";
+import {
+  Badge,
+  Button,
+  EmptyState,
+  Input,
+  LoadingSpinner,
+  Select,
+} from "../../components/ui";
+import { Modal, ConfirmDialog } from "../../components/Modal";
+import { resolveImg, formatHora, formatCOP } from "../../utils/format";
+import {
+  Phone,
+  Mail,
+  Clock,
+  Scissors,
+  ShieldCheck,
+  ArrowUpRight,
+  Pause,
+  Play,
+  Trash2,
+  UserRound,
+} from "lucide-react";
+
+const profesion = (u: Usuario) =>
+  u.especialidad === "BARBERO"
+    ? "Barbero"
+    : u.especialidad === "MANICURISTA"
+      ? "Manicurista"
+      : "Profesional";
+function Avatar({
+  persona,
+  large = false,
+}: {
+  persona: Usuario;
+  large?: boolean;
+}) {
+  const cls = large ? "h-24 w-24 sm:h-28 sm:w-28" : "h-20 w-20";
+  return (
+    <div
+      className={`${cls} shrink-0 overflow-hidden rounded-2xl bg-gold/10 ring-1 ring-gold/30`}
+    >
+      {persona.foto_url ? (
+        <img
+          src={resolveImg(persona.foto_url)}
+          alt={persona.nombre}
+          className="h-full w-full object-cover"
+        />
+      ) : (
+        <span className="flex h-full w-full items-center justify-center font-display text-3xl font-bold text-gold">
+          {persona.nombre
+            .trim()
+            .split(/\s+/)
+            .slice(0, 2)
+            .map((n) => n[0])
+            .join("")}
+        </span>
+      )}
+    </div>
+  );
+}
+function Info({
+  icon,
+  label,
+  children,
+}: {
+  icon: ReactNode;
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex min-w-0 gap-3 rounded-xl border border-white/5 bg-ink-900/40 p-3 sm:p-4">
+      <span className="mt-0.5 shrink-0 text-gold/80">{icon}</span>
+      <div className="min-w-0">
+        <p className="mb-1 text-[10px] font-medium uppercase tracking-[.16em] text-gray-500">
+          {label}
+        </p>
+        <div className="break-words text-sm text-gray-200">{children}</div>
+      </div>
+    </div>
+  );
+}
+const diasTexto = (u: Usuario) => DIAS_ATENCION.filter(d => (u.dias_atencion ?? DIAS_ATENCION_DEFAULT).includes(d.id)).map(d => d.nombre).join(', ') || 'Sin días de atención';
 
 export default function EmployeesPage() {
   const toast = useToast();
-  const { user: authUser, refreshUser } = useAuth();
-  const [items, setItems] = useState<Usuario[]>([]);
-  const [servicios, setServicios] = useState<Servicio[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [open, setOpen] = useState(false);
-  const [editing, setEditing] = useState<Usuario | null>(null);
-  const [del, setDel] = useState<Usuario | null>(null);
-
+  const [paramsAlerta] = useSearchParams();
+  const empleadoAlerta = paramsAlerta.get('empleado');
+  const [items, setItems] = useState<Usuario[]>([]),
+    [servicios, setServicios] = useState<Servicio[]>([]);
+  const [loading, setLoading] = useState(true),
+    [open, setOpen] = useState(false),
+    [detalle, setDetalle] = useState<Usuario | null>(null),
+    [del, setDel] = useState<Usuario | null>(null);
+  const [nuevoRol, setNuevoRol] = useState("EMPLEADO"),
+    [savingRole, setSavingRole] = useState(false);
   const cargar = () => {
     setLoading(true);
-    usuariosApi.listar().then(setItems).catch((e) => toast.error(getApiError(e))).finally(() => setLoading(false));
+    usuariosApi
+      .listar()
+      .then(setItems)
+      .catch((e) => toast.error(getApiError(e)))
+      .finally(() => setLoading(false));
   };
-  useEffect(() => { cargar(); serviciosApi.listar().then(setServicios).catch(() => {}); }, []);
-
+  useEffect(() => {
+    cargar();
+    serviciosApi
+      .listar()
+      .then(setServicios)
+      .catch(() => {});
+  }, []);
+  useLiveQuery(['usuarios','servicios'], () => Promise.all([usuariosApi.listar(), serviciosApi.listar()]), ([u,s]) => {setItems(u);setServicios(s);}, {enabled:!loading});
+  const verPerfil = async (u: Usuario) => {
+    try {
+      const d = await usuariosApi.obtener(u.id_usuario);
+      setDetalle(d);
+      setNuevoRol(d.rol);
+    } catch (e) {
+      toast.error(getApiError(e));
+    }
+  };
+  useEffect(() => {
+    if(!empleadoAlerta || !/^[1-9]\d*$/.test(empleadoAlerta))return;
+    let vigente=true;
+    usuariosApi.obtener(Number(empleadoAlerta)).then(d=>{if(vigente){setDetalle(d);setNuevoRol(d.rol);}}).catch(e=>{if(vigente)toast.error(getApiError(e));});
+    return()=>{vigente=false;};
+  },[empleadoAlerta]);
+  useLiveQuery(['usuarios','servicios'], () => usuariosApi.obtener(detalle!.id_usuario), u => {setDetalle(u);setNuevoRol(u.rol);},
+    {key:String(detalle?.id_usuario), enabled:!!detalle && nuevoRol === detalle.rol});
   const toggleEstado = async (u: Usuario) => {
-    try { await usuariosApi.cambiarEstado(u.id_usuario, u.estado === 'ACTIVO' ? 'INACTIVO' : 'ACTIVO'); cargar(); }
-    catch (e) { toast.error(getApiError(e)); }
+    try {
+      await usuariosApi.cambiarEstado(
+        u.id_usuario,
+        u.estado === "ACTIVO" ? "INACTIVO" : "ACTIVO",
+      );
+      cargar();
+    } catch (e) {
+      toast.error(getApiError(e));
+    }
   };
-
+  const guardarRol = async () => {
+    if (!detalle) return;
+    setSavingRole(true);
+    try {
+      await usuariosApi.cambiarRol(detalle.id_usuario, nuevoRol);
+      toast.success("Rol actualizado");
+      setDetalle(null);
+      cargar();
+    } catch (e) {
+      toast.error(getApiError(e));
+    } finally {
+      setSavingRole(false);
+    }
+  };
+  const elegidos = detalle
+    ? servicios.filter((s) => detalle.servicios?.includes(s.id_servicio))
+    : [];
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-bold text-white">Empleados</h1>
-          <p className="text-sm text-gray-400">Crea cuentas y asigna servicios al equipo</p>
+          <p className="mb-1 text-xs uppercase tracking-[.2em] text-gold">
+            Tu equipo
+          </p>
+          <h1 className="font-display text-2xl font-bold text-white">
+            Empleados
+          </h1>
+          <p className="mt-1 max-w-xl text-sm text-gray-400">
+            Consulta sus perfiles, horarios y configura su comisión.
+          </p>
         </div>
-        <Button onClick={() => { setEditing(null); setOpen(true); }}>+ Nuevo empleado</Button>
+        <Button onClick={() => setOpen(true)}>+ Nuevo usuario</Button>
       </div>
-
-      {loading ? <LoadingSpinner /> : !items.length ? <EmptyState title="Sin empleados" icon="👥" /> : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <Propietarios />
+      {loading ? (
+        <LoadingSpinner />
+      ) : !items.length ? (
+        <EmptyState
+          title="Tu equipo empieza aquí"
+          subtitle="Crea una cuenta y cada profesional podrá completar su perfil."
+        />
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2 min-[1600px]:grid-cols-3">
           {items.map((u) => (
-            <Card key={u.id_usuario}>
-              <div className="flex items-center gap-3">
-                {u.foto_url ? (
-                  <img src={resolveImg(u.foto_url)} alt={u.nombre} className="h-12 w-12 rounded-full object-cover ring-1 ring-gold/40" />
-                ) : (
-                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-gold-gradient font-bold text-ink-900">
-                    {u.nombre.charAt(0).toUpperCase()}
-                  </div>
-                )}
-                <div className="flex-1">
-                  <p className="font-semibold text-white">{u.nombre}</p>
-                  <p className="text-xs text-gray-500">{u.email}</p>
+            <article key={u.id_usuario} className="card-dark overflow-hidden">
+              <div className="relative border-b border-white/5 bg-gradient-to-br from-gold/10 via-transparent to-transparent p-4 sm:p-5">
+                <div className="mb-4 flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5 text-xs font-medium text-gold">
+                    <Scissors size={13} />
+                    {profesion(u)}
+                  </span>
+                  <Badge>{u.estado || "ACTIVO"}</Badge>
                 </div>
-                <Badge>{u.estado || 'ACTIVO'}</Badge>
+                <div className="flex items-center gap-4">
+                  <Avatar persona={u} />
+                  <div className="min-w-0">
+                    <h2 className="break-words font-display text-xl font-semibold text-white">
+                      {u.nombre}
+                    </h2>
+                    <p className="mt-1 text-xs text-gray-500">
+                      Miembro del equipo
+                    </p>
+                  </div>
+                </div>
+                <p className="mt-4 line-clamp-2 min-h-10 text-sm leading-relaxed text-gray-400">
+                  {u.bio ||
+                    "Este profesional aún no ha añadido una presentación."}
+                </p>
               </div>
-              <div className="mt-3 flex flex-wrap gap-2 text-xs">
-                <Badge>{u.rol}</Badge>
-                {u.especialidad && <span className="rounded-full border border-white/10 px-2 py-0.5 text-gray-400">{u.especialidad}</span>}
+              <div className="space-y-3 p-4 sm:p-5">
+                <div className="flex min-w-0 items-start gap-2 text-sm text-gray-400">
+                  <Mail size={15} className="mt-0.5 shrink-0 text-gray-500" />
+                  <span className="break-all">{u.email}</span>
+                </div>
+                <div className="grid gap-3 min-[400px]:grid-cols-2">
+                  <div className="rounded-xl bg-white/[.025] p-3">
+                    <p className="mb-1 flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-gray-500">
+                      <Clock size={12} />
+                      Jornada
+                    </p>
+                    <p className="text-xs font-medium text-gray-200">
+                      {u.hora_apertura && u.hora_cierre
+                        ? `${formatHora(u.hora_apertura)} – ${formatHora(u.hora_cierre)}`
+                        : "Sin configurar"}
+                    </p>
+                    <p className="mt-1 text-xs text-gray-400">{diasTexto(u)}</p>
+                  </div>
+                  <div className="rounded-xl bg-white/[.025] p-3">
+                    <p className="mb-1 flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-gray-500">
+                      <Scissors size={12} />
+                      Servicios
+                    </p>
+                    <p className="text-xs font-medium text-gray-200">
+                      {u.servicios?.length || 0} configurados
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2 border-t border-white/5 pt-4">
+                  <Button
+                    variant="outline"
+                    className="flex-1"
+                    onClick={() => verPerfil(u)}
+                  >
+                    Ver perfil <ArrowUpRight size={15} />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    aria-label={
+                      u.estado === "ACTIVO"
+                        ? "Inactivar empleado"
+                        : "Activar empleado"
+                    }
+                    title={u.estado === "ACTIVO" ? "Inactivar" : "Activar"}
+                    onClick={() => toggleEstado(u)}
+                  >
+                    {u.estado === "ACTIVO" ? (
+                      <Pause size={16} />
+                    ) : (
+                      <Play size={16} />
+                    )}
+                  </Button>
+                  <Button
+                    variant="danger"
+                    aria-label="Eliminar empleado"
+                    onClick={() => setDel(u)}
+                  >
+                    <Trash2 size={16} />
+                  </Button>
+                </div>
               </div>
-              {u.telefono && <p className="mt-2 flex items-center gap-1.5 text-xs text-gray-500"><Phone className="h-3 w-3" /> {u.telefono}</p>}
-              <div className="mt-4 flex gap-2">
-                <Button variant="outline" className="flex-1 !py-1.5" onClick={() => { setEditing(u); setOpen(true); }}>Editar</Button>
-                <Button variant="ghost" className="!py-1.5" title={u.estado === 'ACTIVO' ? 'Inactivar' : 'Activar'} onClick={() => toggleEstado(u)}>{u.estado === 'ACTIVO' ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}</Button>
-                <Button variant="danger" className="!py-1.5" onClick={() => setDel(u)}><Trash2 className="h-4 w-4" /></Button>
-              </div>
-            </Card>
+            </article>
           ))}
         </div>
       )}
-
-      {open && <EmployeeModal user={editing} servicios={servicios} onClose={() => setOpen(false)} onSaved={() => { setOpen(false); cargar(); if (editing && authUser?.id === editing.id_usuario) refreshUser(); }} />}
-      <ConfirmDialog open={!!del} message={`¿Eliminar a ${del?.nombre}?`} onCancel={() => setDel(null)}
-        onConfirm={async () => { try { await usuariosApi.eliminar(del!.id_usuario); toast.success('Empleado eliminado'); setDel(null); cargar(); } catch (e) { toast.error(getApiError(e)); } }} />
+      {open && (
+        <EmployeeModal
+          onClose={() => setOpen(false)}
+          onSaved={() => {
+            setOpen(false);
+            cargar();
+          }}
+        />
+      )}
+      {detalle && (
+        <Modal
+          open
+          size="lg"
+          title="Perfil del empleado"
+          onClose={() => setDetalle(null)}
+        >
+          <div className="space-y-5">
+            <div className="rounded-2xl border border-gold/15 bg-gradient-to-br from-gold/10 to-transparent p-4 sm:p-5">
+              <div className="flex flex-col gap-4 min-[400px]:flex-row min-[400px]:items-center">
+                <Avatar persona={detalle} large />
+                <div className="min-w-0 flex-1">
+                  <p className="mb-1 text-xs font-medium uppercase tracking-[.2em] text-gold">
+                    {profesion(detalle)}
+                  </p>
+                  <h2 className="font-display text-2xl font-semibold text-white sm:text-3xl">
+                    {detalle.nombre}
+                  </h2>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Badge>{detalle.estado || "ACTIVO"}</Badge>
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-2.5 py-1 text-xs text-gray-400">
+                      <UserRound size={12} />
+                      {detalle.rol === "ADMIN" ? "Administrador" : "Empleado"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <section>
+              <h3 className="mb-2 font-display text-lg font-semibold text-white">
+                Sobre {detalle.nombre.split(" ")[0]}
+              </h3>
+              <p className="whitespace-pre-wrap text-sm leading-relaxed text-gray-400">
+                {detalle.bio || "Aún no ha añadido una presentación."}
+              </p>
+            </section>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Info label="Correo de acceso" icon={<Mail size={17} />}>
+                <a
+                  className="break-all hover:text-gold"
+                  href={`mailto:${detalle.email}`}
+                >
+                  {detalle.email}
+                </a>
+              </Info>
+              <Info label="Teléfono" icon={<Phone size={17} />}>
+                {detalle.telefono ? (
+                  <a
+                    href={`tel:${detalle.telefono}`}
+                    className="hover:text-gold"
+                  >
+                    {detalle.telefono}
+                  </a>
+                ) : (
+                  "Sin configurar"
+                )}
+              </Info>
+            </div>
+            <section className="flex items-start gap-3 rounded-xl border border-gold/15 bg-gold/5 p-4">
+              <Clock size={20} className="mt-0.5 shrink-0 text-gold" />
+              <div>
+                <h3 className="text-sm font-semibold text-white">
+                  Horario de atención
+                </h3>
+                <p className="mt-1 text-sm text-gray-300">
+                  {detalle.hora_apertura && detalle.hora_cierre
+                    ? `${formatHora(detalle.hora_apertura)} a ${formatHora(detalle.hora_cierre)}`
+                    : "Aún sin configurar"}
+                </p>
+                <p className="mt-1 text-xs text-gray-500">
+                  {diasTexto(detalle)}. Las reservas se ajustan a estos días y a esta jornada.
+                </p>
+              </div>
+            </section>
+            <section>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-display text-lg font-semibold text-white">
+                  Servicios que ofrece
+                </h3>
+                <span className="text-xs text-gray-500">
+                  {elegidos.length} configurados
+                </span>
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {elegidos.map((s) => (
+                  <div
+                    key={s.id_servicio}
+                    className="flex min-w-0 items-start justify-between gap-3 rounded-xl border border-white/5 bg-ink-900/40 p-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="break-words text-sm font-medium text-white">
+                        {s.nombre}
+                      </p>
+                      <p className="mt-1 text-xs text-gray-500">
+                        {s.duracion_minutos} minutos
+                      </p>
+                    </div>
+                    <span className="shrink-0 text-xs font-semibold text-gold">
+                      {formatCOP(s.precio)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+              {!elegidos.length && (
+                <p className="rounded-xl border border-dashed border-white/10 p-4 text-sm text-gray-500">
+                  Aún no ha configurado los servicios que ofrece.
+                </p>
+              )}
+            </section>
+            {detalle.rol === 'EMPLEADO' && <ComisionEmpleado key={detalle.id_usuario} id={detalle.id_usuario} />}
+            <section className="rounded-xl border border-white/10 p-4">
+              <div className="mb-4 flex items-start gap-3">
+                <ShieldCheck size={18} className="mt-0.5 shrink-0 text-gold" />
+                <div>
+                  <h3 className="text-sm font-semibold text-white">
+                    Acceso a la cuenta
+                  </h3>
+                  <p className="mt-1 text-xs text-gray-500">
+                    Como administrador puedes gestionar su rol. El perfil
+                    personal lo edita su titular desde Usuario.
+                  </p>
+                </div>
+              </div>
+              <div className="grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+                <Select
+                  label="Rol de acceso"
+                  value={nuevoRol}
+                  onChange={(e) => setNuevoRol(e.target.value)}
+                >
+                  <option value="EMPLEADO">Empleado</option>
+                  <option value="ADMIN">Administrador</option>
+                </Select>
+                <Button
+                  loading={savingRole}
+                  disabled={nuevoRol === detalle.rol}
+                  onClick={guardarRol}
+                >
+                  Guardar rol
+                </Button>
+              </div>
+            </section>
+          </div>
+        </Modal>
+      )}
+      <ConfirmDialog
+        open={!!del}
+        message={`¿Eliminar a ${del?.nombre}?`}
+        onCancel={() => setDel(null)}
+        onConfirm={async () => {
+          try {
+            await usuariosApi.eliminar(del!.id_usuario);
+            toast.success("Empleado eliminado");
+            setDel(null);
+            cargar();
+          } catch (e) {
+            toast.error(getApiError(e));
+          }
+        }}
+      />
     </div>
   );
 }
 
-function EmployeeModal({ user, servicios, onClose, onSaved }: { user: Usuario | null; servicios: Servicio[]; onClose: () => void; onSaved: () => void }) {
+function ComisionEmpleado({id}: {id: number}) {
+  const [data, setData] = useState<DatosFinanzas['equipo'][number] | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const cargar = () => {
+    setLoading(true);
+    setError('');
+    finanzasApi.obtenerComision(id).then(setData).catch(e => setError(getApiError(e))).finally(() => setLoading(false));
+  };
+  useEffect(cargar, [id]);
+  useLiveQuery(['finanzas','usuarios'], () => finanzasApi.obtenerComision(id), d => {setData(d);setError('');}, {key:String(id), enabled:!loading});
+  return <section className="space-y-3">
+    <h3 className="font-display text-lg font-semibold text-white">Comisión</h3>
+    <p className="text-xs text-gray-400">Configura qué porcentaje de sus servicios recibe el dueño. El resto corresponde al empleado. Los cobros anteriores conservan su reparto. Sin este porcentaje, el empleado no puede agendar ni recibir reservas.</p>
+    {loading ? <LoadingSpinner /> : error ? <div><p role="alert" className="text-sm text-red-300">{error}</p><Button variant="ghost" onClick={cargar}>Reintentar</Button></div> : data && <Comision usuario={data} onSaved={cargar} />}
+  </section>;
+}
+
+function EmployeeModal({
+  onClose,
+  onSaved,
+}: {
+  onClose: () => void;
+  onSaved: () => void;
+}) {
   const toast = useToast();
   const [f, setF] = useState({
-    nombre: user?.nombre || '', email: user?.email || '', telefono: user?.telefono || '',
-    password: '', rol: user?.rol || 'EMPLEADO', especialidad: user?.especialidad || 'BARBERO',
-    bio: user?.bio || '',
-    hora_apertura: user?.hora_apertura?.slice(0, 5) || '09:00',
-    hora_cierre: user?.hora_cierre?.slice(0, 5) || '20:00',
-    puede_completar_citas: user?.puede_completar_citas ?? 1,
+    nombre: "",
+    email: "",
+    password: "",
+    rol: "EMPLEADO",
   });
-  const [sel, setSel] = useState<number[]>(user?.servicios || []);
-  const [foto, setFoto] = useState<File | null>(null);
-  const [loading, setLoading] = useState(false);
-  const set = (k: string, v: string | number) => setF((p) => ({ ...p, [k]: v }));
-
-  // Si editamos, traer servicios asignados actuales
-  useEffect(() => {
-    if (user) usuariosApi.obtener(user.id_usuario).then((u) => setSel(u.servicios || [])).catch(() => {});
-  }, [user]);
-
-  const toggle = (id: number) => setSel((p) => p.includes(id) ? p.filter((x) => x !== id) : [...p, id]);
-
+  const [saving, setSaving] = useState(false);
   const guardar = async () => {
-    if (!f.nombre || !f.email) return toast.error('Nombre y email son obligatorios');
-    if (!user && !f.password) return toast.error('La contraseña es obligatoria');
-    setLoading(true);
+    if (
+      !f.nombre ||
+      !f.email ||
+      !/(?=.*[A-Z])(?=.*[a-z])(?=.*[0-9])(?=.*[^a-zA-Z0-9\s])^\S{8,64}$/.test(
+        f.password,
+      )
+    )
+      return toast.error(
+        "Completa el nombre, correo y una contraseña de 8 a 64 caracteres, con mayúscula, minúscula, número y símbolo.",
+      );
+    setSaving(true);
     try {
       const fd = new FormData();
-      fd.append('nombre', f.nombre);
-      fd.append('email', f.email);
-      fd.append('telefono', f.telefono || '');
-      if (f.password) fd.append('password', f.password);
-      fd.append('rol', f.rol);
-      fd.append('especialidad', f.especialidad);
-      fd.append('bio', f.bio || '');
-      fd.append('hora_apertura', f.hora_apertura || '09:00');
-      fd.append('hora_cierre', f.hora_cierre || '20:00');
-      fd.append('puede_completar_citas', String(f.puede_completar_citas ? 1 : 0));
-      fd.append('servicios', JSON.stringify(sel));
-      if (foto) fd.append('foto', foto);
-      if (user) await usuariosApi.actualizar(user.id_usuario, fd);
-      else await usuariosApi.crear(fd);
-      toast.success(user ? 'Empleado actualizado' : 'Empleado creado');
+      Object.entries(f).forEach(([k, v]) => fd.append(k, v));
+      await usuariosApi.crear(fd);
+      toast.success("Cuenta creada. Su titular ya puede configurar su perfil.");
       onSaved();
-    } catch (e) { toast.error(getApiError(e)); }
-    finally { setLoading(false); }
+    } catch (e) {
+      toast.error(getApiError(e));
+    } finally {
+      setSaving(false);
+    }
   };
-
   return (
-    <Modal open onClose={onClose} title={user ? 'Editar empleado' : 'Nuevo empleado'}>
+    <Modal open onClose={onClose} title="Nueva cuenta del equipo">
       <div className="space-y-4">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Input label="Nombre *" value={f.nombre} onChange={(e) => set('nombre', e.target.value)} />
-          <Input label="Teléfono" value={f.telefono} onChange={(e) => set('telefono', e.target.value)} />
-        </div>
-        <Input label="Email *" type="email" value={f.email} onChange={(e) => set('email', e.target.value)} />
-        <Input label={user ? 'Nueva contraseña (dejar vacío para no cambiar)' : 'Contraseña *'} type="password" value={f.password} onChange={(e) => set('password', e.target.value)} />
-        <ImageUploader label="Foto (se mostrará en la web)" initialUrl={user?.foto_url} onSelect={setFoto} />
-        <Textarea label="Descripción (se muestra en la web)" rows={3} value={f.bio} onChange={(e) => set('bio', e.target.value)} placeholder="Ej: Barbero con 5 años de experiencia, especialista en degradados." />
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Select label="Rol" value={f.rol} onChange={(e) => set('rol', e.target.value)}>
-            <option value="EMPLEADO">EMPLEADO</option>
-            <option value="ADMIN">ADMIN</option>
-          </Select>
-          <Select label="Especialidad" value={f.especialidad} onChange={(e) => set('especialidad', e.target.value)}>
-            {['BARBERO', 'MANICURISTA', 'OTRO'].map((c) => <option key={c} value={c}>{c}</option>)}
-          </Select>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Input label="Inicio de jornada" type="time" value={f.hora_apertura} onChange={(e) => set('hora_apertura', e.target.value)} />
-          <Input label="Fin de jornada" type="time" value={f.hora_cierre} onChange={(e) => set('hora_cierre', e.target.value)} />
-        </div>
-        <p className="-mt-1 text-xs text-gray-500">Cada profesional atiende solo dentro de su jornada. Los clientes verán esos horarios al reservar.</p>
-        <label className="flex items-center gap-2 text-sm text-gray-300">
-          <input type="checkbox" checked={!!f.puede_completar_citas} onChange={(e) => set('puede_completar_citas', e.target.checked ? 1 : 0)} className="accent-gold" />
-          Puede marcar citas como completadas
-        </label>
-        <div>
-          <p className="mb-2 text-xs font-medium uppercase tracking-wide text-gray-400">Servicios que ofrece</p>
-          <div className="flex flex-wrap gap-2">
-            {servicios.map((s) => (
-              <button key={s.id_servicio} type="button" onClick={() => toggle(s.id_servicio)}
-                className={`rounded-full border px-3 py-1 text-xs transition ${sel.includes(s.id_servicio) ? 'border-gold bg-gold/15 text-gold' : 'border-white/10 text-gray-400 hover:border-gold/40'}`}>
-                {s.nombre}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="flex justify-end gap-3 pt-2">
-          <Button variant="ghost" onClick={onClose}>Cancelar</Button>
-          <Button loading={loading} onClick={guardar}>Guardar</Button>
+        <p className="text-sm text-gray-400">
+          La persona completará su fotografía, profesión, servicios y horario
+          desde Usuario. Para habilitar sus citas, configura también su comisión en Ver perfil.
+        </p>
+        <Input
+          label="Nombre"
+          value={f.nombre}
+          onChange={(e) => setF((p) => ({ ...p, nombre: e.target.value }))}
+        />
+        <Input
+          label="Correo de acceso"
+          type="email"
+          value={f.email}
+          onChange={(e) => setF((p) => ({ ...p, email: e.target.value }))}
+        />
+        <Input
+          label="Contraseña inicial"
+          type="password"
+          autoComplete="new-password"
+          value={f.password}
+          onChange={(e) => setF((p) => ({ ...p, password: e.target.value }))}
+        />
+        <Select
+          label="Rol"
+          value={f.rol}
+          onChange={(e) => setF((p) => ({ ...p, rol: e.target.value }))}
+        >
+          <option value="EMPLEADO">Empleado</option>
+          <option value="ADMIN">Administrador</option>
+        </Select>
+        <div className="form-actions">
+          <Button variant="ghost" onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button loading={saving} onClick={guardar}>
+            Crear cuenta
+          </Button>
         </div>
       </div>
     </Modal>

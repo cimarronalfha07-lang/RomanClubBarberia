@@ -1,0 +1,22 @@
+{
+  "$schema": "https://schema.railpack.com",
+  "provider": "node",
+  "packages": {"node": "22"},
+  "buildAptPackages": ["git", "python3", "make", "g++", "ca-certificates"],
+  "steps": {
+    "install": {
+      "inputs": ["...", {"local": true, "include": ["."]}],
+      "commands": [
+        "git config --global url.\"https://github.com/\".insteadOf ssh://git@github.com/",
+        "git config --global --add url.\"https://github.com/\".insteadOf git@github.com:",
+        "npm --prefix backend ci --omit=dev --no-audit --no-fund",
+        "npm --prefix frontend ci --include=dev --no-audit --no-fund"
+      ]
+    },
+    "build": {"commands": ["npm run build:railway"]}
+  },
+  "deploy": {
+    "startCommand": "node deploy/start-railway.mjs",
+    "aptPackages": ["ca-certificates", "mariadb-client", "tar", "gzip", "tzdata"]
+  }
+}

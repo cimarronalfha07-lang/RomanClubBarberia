@@ -1,21 +1,46 @@
-import { verificarToken } from '../utils/jwt.js';
-import { ApiError } from '../utils/ApiError.js';
+import { verificarToken, leerCookie } from "../utils/jwt.js";
+import { ApiError } from "../utils/ApiError.js";
+import { pool } from "../config/db.js";
 
-// Valida el JWT del header Authorization: Bearer <token>
-export function authRequired(req, _res, next) {
-  const header = req.headers.authorization || '';
-  const token = header.startsWith('Bearer ') ? header.slice(7) : null;
-
-  if (!token) {
-    return next(new ApiError(401, 'No autenticado. Falta el token.'));
-  }
-
+// Read the current role from the database so a role change applies immediately.
+export async function authRequired(req, _res, next) {
+  const token =
+    (req.headers.authorization || "").replace(/^Bearer /, "") ||
+    leerCookie(req);
+  if (!token) return next(new ApiError(401, "No autenticado."));
   try {
     const payload = verificarToken(token);
-    // payload: { id, nombre, email, rol }
-    req.user = payload;
+    const [rows] = await pool.query(
+      "SELECT id_usuario AS id, nombre, email, rol, estado, auth_version FROM usuarios WHERE id_usuario = ?",
+      [payload.id],
+    );
+    if (
+      !rows[0] ||
+      rows[0].estado !== "ACTIVO" ||
+      payload.av !== rows[0].auth_version
+    )
+      return next(new ApiError(401, "Cuenta no disponible."));
+    if (payload.sid) {
+      const [[s]] = await pool.query(
+        "SELECT revocada,expira,inactiva_hasta,auth_version,id_usuario FROM auth_sesiones WHERE id=?",
+        [payload.sid],
+      );
+      if (
+        !s ||
+        s.revocada ||
+        Number(s.expira) <= Date.now() ||
+        Number(s.inactiva_hasta) <= Date.now() ||
+        s.auth_version !== rows[0].auth_version ||
+        s.id_usuario !== rows[0].id
+      )
+        return next(
+          new ApiError(401, "Tu sesión terminó. Inicia sesión de nuevo."),
+        );
+    }
+    req.auth = payload;
+    req.user = rows[0];
     next();
-  } catch {
-    next(new ApiError(401, 'Token inválido o expirado.'));
+  } catch (err) {
+    next(err.code ? err : new ApiError(401, "Token inválido o expirado."));
   }
 }

@@ -1,3 +1,4 @@
+import { useLiveQuery } from '../../services/tiempo-real';
 import { useEffect, useState } from 'react';
 import { galeriaApi } from '../../services';
 import { getApiError } from '../../services/api';
@@ -22,10 +23,11 @@ export default function GalleryPage() {
     galeriaApi.listar().then(setItems).catch((e) => toast.error(getApiError(e))).finally(() => setLoading(false));
   };
   useEffect(cargar, []);
+  useLiveQuery(['galeria'], galeriaApi.listar, setItems, {enabled:!loading});
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-bold text-white">Galería</h1>
           <p className="text-sm text-gray-400">Sube las fotos de tu trabajo</p>
@@ -43,7 +45,7 @@ export default function GalleryPage() {
               </div>
               <div className="flex gap-2 p-3">
                 <Button variant="outline" className="flex-1 !py-1.5" onClick={() => { setEditing(img); setOpen(true); }}>Editar</Button>
-                <Button variant="danger" className="!py-1.5" onClick={() => setDel(img)}><Trash2 className="h-4 w-4" /></Button>
+                <Button variant="danger" aria-label="Eliminar" className="!py-1.5" onClick={() => setDel(img)}><Trash2 className="h-4 w-4" /></Button>
               </div>
             </Card>
           ))}
@@ -86,7 +88,7 @@ function GalleryModal({ img, onClose, onSaved }: { img: ImagenGaleria | null; on
           <input type="checkbox" checked={!!activa} onChange={(e) => setActiva(e.target.checked ? 1 : 0)} className="accent-gold" />
           Mostrar en la web
         </label>
-        <div className="flex justify-end gap-3 pt-2">
+        <div className="form-actions">
           <Button variant="ghost" onClick={onClose}>Cancelar</Button>
           <Button loading={loading} onClick={guardar}>Guardar</Button>
         </div>

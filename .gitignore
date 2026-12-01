@@ -37,3 +37,9 @@ Thumbs.db
 # Artefactos de build TS
 *.tsbuildinfo
 **/*.tsbuildinfo
+
+# La configuración fuente de Vite es TypeScript; no guardar sus salidas generadas.
+frontend/vite.config.js
+frontend/vite.config.d.ts
+
+backend/.local-backups/

@@ -2,9 +2,10 @@
 
 export const APERTURA = 9 * 60;   // 09:00
 export const CIERRE = 20 * 60;    // 20:00
-export const PASO = 15;           // intervalo entre posibles inicios (min)
+const PASO = 15;           // intervalo entre posibles inicios (min)
 
 export const DIAS_SEMANA = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+export const DIAS_ATENCION_DEFAULT = [1, 2, 3, 4, 5, 6];
 export const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 
 export const toMin = (hhmm: string) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };
@@ -19,8 +20,8 @@ export const toHora12 = (min: number) => {
 export const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 export interface BusyRange { startMin: number; endMin: number; }
-export type EstadoSlot = 'libre' | 'ocupado' | 'pasado';
-export interface Slot { start: number; end: number; free: boolean; estado: EstadoSlot; }
+type EstadoSlot = 'libre' | 'ocupado' | 'pasado';
+interface Slot { start: number; end: number; free: boolean; estado: EstadoSlot; }
 
 // Convierte "HH:MM[:SS]" a minutos, con valor por defecto si viene vacío
 export const horaAMin = (hora: string | null | undefined, def: number) => {
@@ -35,7 +36,9 @@ export const horaAMin = (hora: string | null | undefined, def: number) => {
 export function calcularSlots(
   fecha: string, rangos: BusyRange[], duracion: number, hoyStr: string, ahoraMin: number,
   apertura: number = APERTURA, cierre: number = CIERRE,
+  diasAtencion: readonly number[] = DIAS_ATENCION_DEFAULT,
 ): Slot[] {
+  if (!diasAtencion.includes(new Date(fecha + 'T12:00:00').getDay())) return [];
   const slots: Slot[] = [];
   const esHoy = fecha === hoyStr;
   for (let t = apertura; t + duracion <= cierre; t += PASO) {

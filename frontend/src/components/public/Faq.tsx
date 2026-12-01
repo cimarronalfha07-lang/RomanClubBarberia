@@ -13,7 +13,7 @@ export default function Faq({ config }: { config: ConfigSitio }) {
     },
     {
       q: `¿Recibo confirmación y recordatorios de mi cita?`,
-      a: `Sí. Al agendar en ${NEGOCIO} te llega la confirmación por WhatsApp, y además te recordamos tu cita 1 hora y 20 minutos antes para que no se te pase.`,
+      a: `Sí. Al agendar en ${NEGOCIO} te llega la confirmación por WhatsApp, y además te recordamos tu cita 1 hora y 25 minutos antes, siempre que hayas reservado antes de esos avisos.`,
     },
     {
       q: `¿Puedo cancelar o reagendar mi cita?`,
@@ -47,7 +47,7 @@ export default function Faq({ config }: { config: ConfigSitio }) {
   };
 
   return (
-    <section id="faq" className="mx-auto max-w-3xl px-5 py-24">
+    <section id="faq" className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8 py-10 sm:py-14 lg:py-16">
       {/* Datos estructurados para Google (resultados enriquecidos) */}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }} />
 
@@ -71,7 +71,7 @@ export default function Faq({ config }: { config: ConfigSitio }) {
               </button>
               <div className={`grid transition-all duration-300 ${open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}>
                 <div className="overflow-hidden">
-                  <p className="px-5 pb-5 text-sm text-gray-400">{f.a}</p>
+                  <p className="px-4 sm:px-6 lg:px-8 pb-5 text-sm text-gray-400">{f.a}</p>
                 </div>
               </div>
             </div>

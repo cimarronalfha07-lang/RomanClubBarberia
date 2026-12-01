@@ -1,36 +1,74 @@
-import dotenv from 'dotenv';
+import { validarEntornoSeguro } from "./config/entorno-seguro.js";
+import { validarSecreto } from "./utils/jwt.js";
+import { prepararSeguridad } from "./config/seguridad.js";
+import { prepararFinanzas } from "./config/finanzas.js";
+import { prepararDisponibilidad } from "./config/disponibilidad.js";
+import dotenv from "dotenv";
 dotenv.config();
 
-import app from './app.js';
-import { testConnection } from './config/db.js';
-import { iniciarWhatsapp } from './services/whatsapp.service.js';
-import { iniciarScheduler } from './services/scheduler.js';
+import app from "./app.js";
+import { testConnection, pool } from "./config/db.js";
+import { restaurarWhatsapp, detenerWhatsapp } from "./services/whatsapp.service.js";
+import { prepararAlmacenamiento } from './config/almacenamiento.js';
+import { prepararNotificaciones } from "./config/notificaciones.js";
+import { iniciarScheduler } from "./services/scheduler.js";
+import { prepararAlertas } from './config/alertas.js';
+import { iniciarAlertasPanel } from './services/alertas-panel.service.js';
 
 const PORT = process.env.PORT || 4000;
+let server,pararScheduler,pararAlertas,cerrando=false;
 
-// Blindaje: un error suelto (p. ej. de WhatsApp/Baileys) NO debe tumbar el
-// servidor. Si el proceso cae, Railway lo reinicia y se pierde la sesión de
-// WhatsApp (vuelve a pedir QR). Por eso solo lo registramos y seguimos.
-process.on('unhandledRejection', (reason) => {
-  console.error('⚠️ unhandledRejection:', reason?.message || reason);
+async function cerrar(codigo=0){
+  if(cerrando)return;
+  cerrando=true;
+  pararScheduler?.();pararAlertas?.();
+  // Bound draining, including open SSE streams; never delete WhatsApp credentials.
+  const limite=setTimeout(()=>{server?.closeAllConnections();},20000);
+  const salida=setTimeout(()=>process.exit(codigo || 1),25000);
+  salida.unref();
+  try{
+    if(server)await new Promise(resolve=>server.close(resolve));
+    await detenerWhatsapp();
+    await pool.end();
+  }finally{clearTimeout(limite);clearTimeout(salida);process.exit(codigo);}
+}
+process.once('SIGTERM',()=>void cerrar());
+process.once('SIGINT',()=>void cerrar());
+
+// Registra errores inesperados de procesos auxiliares.
+process.on("unhandledRejection", () => {
+  console.error('Error inesperado; reiniciando el proceso de forma segura.');
+  void cerrar(1);
 });
-process.on('uncaughtException', (err) => {
-  console.error('⚠️ uncaughtException:', err?.message || err);
+process.on("uncaughtException", () => {
+  console.error('Error inesperado; reiniciando el proceso de forma segura.');
+  void cerrar(1);
 });
 
 (async () => {
   try {
+    validarEntornoSeguro();
+    validarSecreto();
+    await prepararAlmacenamiento();
     await testConnection();
-    // 0.0.0.0 para que también responda por 127.0.0.1 / lvh.me (retorno de Wompi)
-    app.listen(PORT, '0.0.0.0', () => {
+    await prepararDisponibilidad();
+    await prepararSeguridad();
+    await prepararNotificaciones();
+    await prepararFinanzas();
+    await prepararAlertas();
+    server=app.listen(PORT, "0.0.0.0", () => {
       console.log(`🚀 Servidor escuchando en http://localhost:${PORT}`);
       console.log(`   API base: http://localhost:${PORT}/api`);
     });
     // WhatsApp (vincular desde el panel) + recordatorios automáticos
-    iniciarWhatsapp();
-    iniciarScheduler();
+    await restaurarWhatsapp().catch((err) =>
+      console.error("Restauración de WhatsApp:", err.message),
+    );
+    if(!cerrando){pararScheduler=iniciarScheduler();pararAlertas=iniciarAlertasPanel();}
   } catch (err) {
-    console.error('❌ No se pudo iniciar el servidor (¿MySQL está activo y el .env es correcto?)');
+    console.error(
+      "❌ No se pudo iniciar el servidor (¿MySQL está activo y el .env es correcto?)",
+    );
     console.error(err.message);
     process.exit(1);
   }

@@ -1,0 +1,12 @@
+{
+  "name": "roman-club-deploy",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node deploy/build-railway.mjs",
+    "build:railway": "node deploy/build-railway.mjs --release",
+    "start": "node deploy/start-railway.mjs"
+  },
+  "engines": {"node": ">=22.13 <23"}
+}

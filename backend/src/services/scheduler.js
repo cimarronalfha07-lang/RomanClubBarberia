@@ -1,84 +1,151 @@
-// Revisa cada minuto las citas de hoy y envía recordatorios por WhatsApp
-// 1 hora antes y 20 minutos antes. Marca banderas para no repetir.
+import { procesarNotificaciones } from './notificaciones-citas.service.js';
 import { pool } from '../config/db.js';
 import { enviarWhatsapp } from './whatsapp.service.js';
-import { msgConfirmacion, msgRecordatorio1h, msgRecordatorio20m } from './mensajes.js';
+import { crearLimpiadorMensajes } from './whatsapp-limpieza.service.js';
+import { msgConfirmacion, msgRecordatorio } from './mensajes.js';
+import {
+  crearProcesadorRecordatorios,
+  fechaUtcSql,
+  inicioCita,
+  VENTANA_MS,
+} from './recordatorios.service.js';
 
-// Reenvía las confirmaciones que quedaron pendientes (ej. WhatsApp estaba desconectado
-// cuando se creó la cita). Solo citas futuras/de hoy, no canceladas, creadas hace +2 min.
-async function revisarConfirmacionesPendientes() {
+const SELECT_CITA = `SELECT c.*, u.nombre AS profesional,
+ (SELECT GROUP_CONCAT(s.nombre SEPARATOR ' + ') FROM cita_servicios cs JOIN servicios s ON s.id_servicio=cs.id_servicio WHERE cs.id_cita=c.id_cita) AS servicios
+ FROM citas c JOIN usuarios u ON u.id_usuario=c.id_empleado`;
+const limpiarMensajes = crearLimpiadorMensajes(pool);
+export const repoRecordatorios = {
+  async omitirVencidos(ahora) {
+    await limpiarMensajes(ahora);
+    await pool.query(
+      `UPDATE cita_recordatorios r JOIN citas c ON c.id_cita=r.id_cita
+   SET r.estado='OMITIDO' WHERE r.estado IN ('PENDIENTE','ENVIANDO')
+   AND (r.programado_utc<=? OR c.estado<>'PENDIENTE')`,
+      [fechaUtcSql(ahora - VENTANA_MS)]
+    );
+    await pool.query(
+      `UPDATE cita_recordatorios SET estado='PENDIENTE' WHERE estado='ENVIANDO' AND reservado_utc<?`,
+      [fechaUtcSql(ahora - 30_000)]
+    );
+  },
+  async pendientes(ahora) {
+    const [rows] = await pool.query(
+      `SELECT r.id_recordatorio,r.minutos,r.programado_utc, c.id_cita,c.id_empleado,c.nombre_cliente,c.telefono_cliente,c.fecha,c.hora_inicio,u.nombre AS profesional,
+   (SELECT GROUP_CONCAT(s.nombre SEPARATOR ' + ') FROM cita_servicios cs JOIN servicios s ON s.id_servicio=cs.id_servicio WHERE cs.id_cita=c.id_cita) AS servicios
+   FROM cita_recordatorios r JOIN citas c ON c.id_cita=r.id_cita JOIN usuarios u ON u.id_usuario=c.id_empleado
+   WHERE r.estado='PENDIENTE' AND c.estado='PENDIENTE' AND u.estado='ACTIVO'
+   AND r.programado_utc>? AND r.programado_utc<=? ORDER BY r.programado_utc,r.id_recordatorio`,
+      [fechaUtcSql(ahora - VENTANA_MS), fechaUtcSql(ahora)]
+    );
+    return rows.map((r) => ({
+      ...r,
+      programado: Date.parse(String(r.programado_utc).replace(' ', 'T') + 'Z'),
+    }));
+  },
+  async reservar(aviso, ahora) {
+    const [r] = await pool.query(
+      "UPDATE cita_recordatorios SET estado='ENVIANDO',reservado_utc=? WHERE id_recordatorio=? AND estado='PENDIENTE'",
+      [fechaUtcSql(ahora), aviso.id_recordatorio]
+    );
+    return r.affectedRows === 1;
+  },
+  async valido(aviso) {
+    const [[r]] = await pool.query(
+      `SELECT r.id_recordatorio FROM cita_recordatorios r JOIN citas c ON c.id_cita=r.id_cita JOIN usuarios u ON u.id_usuario=c.id_empleado
+   WHERE r.id_recordatorio=? AND r.estado='ENVIANDO' AND c.estado='PENDIENTE' AND u.estado='ACTIVO'
+   AND c.id_empleado=? AND c.fecha=? AND c.hora_inicio=? AND c.telefono_cliente=?`,
+      [
+        aviso.id_recordatorio,
+        aviso.id_empleado,
+        aviso.fecha,
+        aviso.hora_inicio,
+        aviso.telefono_cliente,
+      ]
+    );
+    return !!r;
+  },
+  async terminar(aviso, estado, error = null) {
+    await pool.query(
+      `UPDATE cita_recordatorios SET estado=?,ultimo_error=?,enviado_utc=IF(?='ENVIADO',UTC_TIMESTAMP(3),NULL)
+   WHERE id_recordatorio=? AND estado='ENVIANDO'`,
+      [estado, error, estado, aviso.id_recordatorio]
+    );
+    if (estado === 'ENVIADO')
+      console.log(
+        `Recordatorio ${aviso.minutos} min: cita ${aviso.id_cita}, usuario ${aviso.id_empleado}, aceptado por WhatsApp.`
+      );
+  },
+};
+const procesarRecordatorios = crearProcesadorRecordatorios({
+  repo: repoRecordatorios,
+  enviar: enviarWhatsapp,
+  crearTexto: (r) =>
+    msgRecordatorio({
+      nombre: r.nombre_cliente,
+      hora: r.hora_inicio,
+      servicios: r.servicios,
+      profesional: r.profesional,
+      minutos: r.minutos,
+    }),
+});
+let confirmando = false;
+async function confirmarPendientes() {
+  if (confirmando) return;
+  confirmando = true;
   try {
-    const [citas] = await pool.query(`
-      SELECT c.id_cita, c.nombre_cliente, c.telefono_cliente, c.fecha, c.hora_inicio,
-             u.nombre AS profesional,
-             (SELECT GROUP_CONCAT(sv.nombre SEPARATOR ' + ')
-                FROM cita_servicios cs JOIN servicios sv ON sv.id_servicio = cs.id_servicio
-               WHERE cs.id_cita = c.id_cita) AS servicios
-      FROM citas c
-      LEFT JOIN usuarios u ON u.id_usuario = c.id_empleado
-      WHERE c.confirmacion_enviada = 0 AND c.estado <> 'CANCELADA' AND c.fecha >= CURDATE()
-        AND c.fecha_creacion < (NOW() - INTERVAL 2 MINUTE)
-    `);
-    for (const c of citas) {
-      const ok = await enviarWhatsapp(c.telefono_cliente, msgConfirmacion({
-        nombre: c.nombre_cliente, fecha: c.fecha, hora: c.hora_inicio,
-        servicios: c.servicios, profesional: c.profesional,
-      }));
-      if (ok) await pool.query('UPDATE citas SET confirmacion_enviada = 1 WHERE id_cita = ?', [c.id_cita]);
-    }
+    const [rows] = await pool.query(
+      `${SELECT_CITA} WHERE c.estado='PENDIENTE' AND u.estado='ACTIVO' AND c.confirmacion_enviada=0 AND NOT EXISTS (SELECT 1 FROM cita_notificaciones n WHERE n.id_cita=c.id_cita) AND c.fecha_creacion<NOW()-INTERVAL 2 MINUTE AND c.fecha>=DATE(CONVERT_TZ(UTC_TIMESTAMP(),'+00:00','-05:00'))`
+    );
+    await Promise.allSettled(
+      rows.map(async (c) => {
+        const vence = inicioCita(c);
+        if (Date.now() >= vence) return;
+        const vigente = async () => {
+          const [[r]] = await pool.query(
+            "SELECT id_cita FROM citas WHERE id_cita=? AND estado='PENDIENTE' AND fecha=? AND hora_inicio=? AND confirmacion_enviada=0 AND NOT EXISTS (SELECT 1 FROM cita_notificaciones n WHERE n.id_cita=citas.id_cita)",
+            [c.id_cita, c.fecha, c.hora_inicio]
+          );
+          return !!r;
+        };
+        const ok = await enviarWhatsapp(
+          c.id_empleado,
+          c.telefono_cliente,
+          msgConfirmacion({
+            nombre: c.nombre_cliente,
+            fecha: c.fecha,
+            hora: c.hora_inicio,
+            servicios: c.servicios,
+            profesional: c.profesional,
+          }),
+          { vence, vigente }
+        );
+        if (ok)
+          await pool.query(
+            'UPDATE citas SET confirmacion_enviada=1 WHERE id_cita=? AND fecha=? AND hora_inicio=?',
+            [c.id_cita, c.fecha, c.hora_inicio]
+          );
+      })
+    );
   } catch (e) {
-    console.error('❌ Error reenviando confirmaciones pendientes:', e.message);
+    console.error('Confirmaciones pendientes:', e.message);
+  } finally {
+    confirmando = false;
   }
 }
-
-async function revisarRecordatorios() {
-  try {
-    const [citas] = await pool.query(`
-      SELECT c.id_cita, c.nombre_cliente, c.telefono_cliente, c.fecha, c.hora_inicio,
-             c.recordatorio_1h_enviado, c.recordatorio_20m_enviado,
-             u.nombre AS profesional,
-             (SELECT GROUP_CONCAT(sv.nombre SEPARATOR ' + ')
-                FROM cita_servicios cs JOIN servicios sv ON sv.id_servicio = cs.id_servicio
-               WHERE cs.id_cita = c.id_cita) AS servicios
-      FROM citas c
-      LEFT JOIN usuarios u ON u.id_usuario = c.id_empleado
-      WHERE c.estado = 'PENDIENTE' AND c.fecha = CURDATE()
-        AND (c.recordatorio_1h_enviado = 0 OR c.recordatorio_20m_enviado = 0)
-    `);
-    if (!citas.length) return;
-
-    const ahora = new Date();
-
-    for (const c of citas) {
-      const objetivo = new Date(`${String(c.fecha).slice(0, 10)}T${c.hora_inicio}`);
-      const minutos = (objetivo - ahora) / 60000; // minutos que faltan
-
-      // Recordatorio de 1 hora (ventana 40–62 min para no mandarlo si se agendó tarde)
-      if (!c.recordatorio_1h_enviado && minutos <= 62 && minutos >= 40) {
-        const ok = await enviarWhatsapp(c.telefono_cliente,
-          msgRecordatorio1h({ nombre: c.nombre_cliente, hora: c.hora_inicio, servicios: c.servicios, profesional: c.profesional }));
-        if (ok) await pool.query('UPDATE citas SET recordatorio_1h_enviado = 1 WHERE id_cita = ?', [c.id_cita]);
-      }
-
-      // Recordatorio de 20 minutos (ventana 2–21 min)
-      if (!c.recordatorio_20m_enviado && minutos <= 21 && minutos >= 2) {
-        const ok = await enviarWhatsapp(c.telefono_cliente,
-          msgRecordatorio20m({ nombre: c.nombre_cliente, hora: c.hora_inicio, profesional: c.profesional }));
-        if (ok) await pool.query('UPDATE citas SET recordatorio_20m_enviado = 1 WHERE id_cita = ?', [c.id_cita]);
-      }
-    }
-  } catch (e) {
-    console.error('❌ Error en scheduler de recordatorios:', e.message);
-  }
-}
-
-async function tick() {
-  await revisarConfirmacionesPendientes(); // confirmaciones que no salieron
-  await revisarRecordatorios();            // recordatorios 1h y 20min
-}
-
 export function iniciarScheduler() {
-  // Cada 60 segundos
-  setInterval(tick, 60 * 1000);
-  console.log('⏰ Scheduler activo (confirmaciones pendientes + recordatorios, cada minuto)');
+  const tick = () => {
+    void procesarRecordatorios().catch((e) =>
+      console.error('Recordatorios:', e.message)
+    );
+    void confirmarPendientes();
+    void procesarNotificaciones().catch((e) =>
+      console.error('Notificaciones de cambios:', e.message)
+    );
+  };
+  tick();
+  const timer = setInterval(tick, 10_000);
+  console.log(
+    'Recordatorios por usuario: 1 hora y 25 minutos, revisión cada 10 segundos.'
+  );
+  return () => clearInterval(timer);
 }

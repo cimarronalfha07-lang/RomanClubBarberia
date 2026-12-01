@@ -36,11 +36,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider value={value}>
       {children}
-      <div className="fixed bottom-5 right-5 z-[100] flex flex-col gap-2">
+      <div className="fixed bottom-3 left-3 right-3 z-[150] flex flex-col gap-2 sm:bottom-5 sm:left-auto sm:right-5 sm:w-full sm:max-w-sm">
         {items.map((t) => (
           <div
             key={t.id}
-            className={`animate-fade-up rounded-xl border px-4 py-3 text-sm font-medium shadow-card backdrop-blur ${colors[t.type]}`}
+            className={`animate-fade-up rounded-xl border px-4 py-3 text-sm font-medium shadow-card break-words backdrop-blur ${colors[t.type]}`}
           >
             {t.message}
           </div>
@@ -50,5 +50,4 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   );
 }
 
-// eslint-disable-next-line react-refresh/only-export-components
 export const useToast = () => useContext(Ctx);

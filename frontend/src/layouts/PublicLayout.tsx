@@ -1,3 +1,4 @@
+import { useLiveQuery } from '../services/tiempo-real';
 import { useEffect, useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import Navbar from '../components/public/Navbar';
@@ -12,6 +13,7 @@ export default function PublicLayout() {
     configApi.publica().then(setConfig).catch(() => {});
   }, []);
 
+  useLiveQuery(['configuracion'], configApi.publica, setConfig);
   return (
     <div className="min-h-screen bg-ink">
       <Navbar />

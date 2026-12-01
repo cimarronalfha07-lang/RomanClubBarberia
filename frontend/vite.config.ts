@@ -7,7 +7,6 @@ export default defineConfig({
   server: {
     host: true,
     port: 5173,
-    // Permite abrir la app por lvh.me (apunta a 127.0.0.1) para el retorno de Wompi
     allowedHosts: ['localhost', 'lvh.me', '.lvh.me', 'localtest.me'],
     proxy: {
       '/api': 'http://localhost:4000',
