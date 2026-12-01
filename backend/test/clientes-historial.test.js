@@ -20,7 +20,7 @@ test('Historial de clientes: cinco citas iniciales, páginas limitadas y aislami
       const [u] = await pool.query('INSERT INTO usuarios(nombre,email,password_hash,rol) VALUES (?,?,?,?)', [pref, pref+rol+'@example.invalid', 'test-only', rol]);
       users.push(u.insertId);
     }
-    const [c] = await pool.query('INSERT INTO clientes(documento,nombre,telefono) VALUES (?,?,?)', [pref, pref, '0000000000']);
+    const [c] = await pool.query('INSERT INTO clientes(documento,nombre,telefono) VALUES (?,?,?)', [pref.slice(-20), pref, '0000000000']);
     cliente = c.insertId;
     for (let i = 0; i < 13; i++) await pool.query("INSERT INTO citas(id_cliente,nombre_cliente,telefono_cliente,id_empleado,fecha,hora_inicio,estado) VALUES (?,?,?,?,'2026-11-01','10:00','CANCELADA')", [cliente, pref, '0000000000', i === 12 ? users[1] : users[0]]);
     const initial = await get();
