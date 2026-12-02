@@ -78,7 +78,7 @@ Para una instalación completamente nueva, preparar primero un esquema vacío en
 
 ## Copias y recuperación
 
-Activar backups diarios y semanales en **los dos volúmenes** desde Railway; no basta con respaldar MySQL si se perderían fotos y claves de WhatsApp. Comprobar su coste y retención en el panel. La copia del volumen de la aplicación no reemplaza el respaldo de la base.
+Los snapshots del panel requieren Railway Pro según el plan actual. En Hobby usar las copias cifradas externas descritas abajo; no basta con respaldar MySQL si se perderían fotos y claves de WhatsApp. La copia del volumen de la aplicación no reemplaza el respaldo de la base.
 
 La configuración de Railpack incluye clientes MariaDB, tar y gzip para los comandos `npm run backup` y `npm run backup:verificar`. El respaldo propio cifra SQL, imágenes y claves de WhatsApp con AES-256-GCM. En Railway las variables de entorno se gestionan en el panel, no en `.env`: conservar un inventario de configuración y recuperar los secretos por separado. **La clave de recuperación debe estar fuera de la misma cuenta/volumen que la única copia.** Descargar periódicamente una copia cifrada a almacenamiento externo. Guardar solo copias dentro de `/data` no cubre la pérdida de ese volumen.
 
@@ -156,3 +156,22 @@ También hay un único porcentaje por empleado aplicado a todos sus servicios, r
 Las 53 pruebas de la suite incorporan los escenarios nuevos, sin datos reales ni envíos externos. Con 10.000 servicios antiguos, el resumen local con evolución respondió en aproximadamente 11 ms y 17 KB. Compilación, TypeScript y ESLint aprobados. El formulario de entregas se revisó a 280 px con datos sintéticos y sin desbordamiento horizontal. Mantener la aceptación final del entorno Railway y MySQL 8.4 como paso previo a la entrega.
 
 Se retiraron las excepciones de comisión por servicio. Solo existe el porcentaje acordado entre el dueño del área y cada empleado, aplicado a los servicios realizados por ese empleado. Los porcentajes guardados en cobros previos se conservan como historial del reparto.
+
+
+## Respaldos R2 en Railway Hobby
+
+Bucket privado Standard: `romanclub-respaldos`. Credenciales S3 con Object Read & Write restringidas a ese bucket; sin acceso público ni CORS público.
+
+En el servicio de la aplicación (no MySQL), configurar `BACKUP_R2_ENABLED=true`, `BACKUP_R2_ENDPOINT` (endpoint HTTPS S3 de la cuenta), `BACKUP_R2_BUCKET`, `BACKUP_R2_ACCESS_KEY_ID`, `BACKUP_R2_SECRET_ACCESS_KEY` y `BACKUP_ENCRYPTION_KEY` (32 bytes aleatorios codificados en 64 caracteres hexadecimales). No usar un correo, contraseña personal ni la clave API como clave de cifrado.
+
+**Guardar BACKUP_ENCRYPTION_KEY en un gestor privado fuera de Railway antes de activar. Sin esa clave las copias no se pueden recuperar.** Mantener las claves antiguas mientras existan copias cifradas con ellas. El respaldo no incluye esta variable ni otras variables de Railway; preservar un inventario privado de configuración por separado.
+
+Primera revisión 30 segundos después del arranque; copia cada 24 horas desde el snapshot confirmado y revisión/reintento cada hora. El servidor debe estar activo (no habilitar Serverless/suspensión). `npm run backup:r2` permite ejecutar una copia manual desde el directorio backend con el mismo entorno. Un bloqueo MySQL evita dos copias simultáneas durante despliegues. La compresión y cifrado corren en un proceso auxiliar: consumen recursos y tráfico de Railway durante el respaldo, sin bloquear el bucle de solicitudes de la API.
+
+Se reutiliza el formato AES-256-GCM existente: SQL transaccional InnoDB, imágenes originales y credenciales de WhatsApp. Antes de borrar la copia local, se vuelve a descargar el archivo desde R2 y se compara su SHA-256. Una copia pendiente se reintenta antes de generar otra, para evitar llenar el volumen por una caída de R2. Solo se borra el archivo local propio después de confirmar la copia remota. Los éxitos quedan en `/data/backups/r2-status.json`; los errores se registran sin secretos. Revisar logs si no se confirma una copia en 24–26 horas: no existe todavía aviso externo de fallos de backup.
+
+Configurar manualmente en R2 una regla Lifecycle para el prefijo `daily/`, eliminando objetos después de 30 días y cargas multipart incompletas después de 1 día. Las copias son completas: su suma cuenta para almacenamiento R2. La aplicación nunca borra copias remotas; la retención corresponde a esa regla del bucket.
+
+Restauración de ensayo: descargar un .rcbackup del bucket privado; colocar su clave original en BACKUP_ENCRYPTION_KEY en un entorno administrativo aislado y ejecutar `npm run backup:verificar -- RUTA`. El comando descifra, verifica archivos, importa SQL en una BD temporal y compara conteos; no reemplaza la BD del negocio. Restaurar producción requiere mantenimiento y un procedimiento específico con una copia previa, no ejecutar automáticamente el SQL sobre datos reales. El SQL y los archivos de WhatsApp se capturan durante actividad, sin snapshot atómico entre ambos; para una copia coordinada exacta usar mantenimiento.
+
+Pendiente de puesta en marcha: variables reales, lifecycle, primera subida a R2 y restauración de ensayo de esa copia de producción. Las pruebas locales del código no confirman la conexión real con R2.

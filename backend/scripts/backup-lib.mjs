@@ -22,10 +22,12 @@ export async function run(bin,args,{stdin}={}){
 }
 export async function workDir(){await mkdir(base,{recursive:true,mode:0o700});const dir=path.join(base,'.work-'+randomUUID());await mkdir(dir,{mode:0o700});return dir;}
 export async function removeWork(dir){const resolved=path.resolve(dir);if(path.dirname(resolved)!==base||!path.basename(resolved).startsWith('.work-'))throw new Error('Carpeta temporal fuera del área permitida.');await rm(resolved,{recursive:true,force:true});}
-export async function getKey(){
+export async function getKey({crear=true}={}){
+  const configured=process.env.BACKUP_ENCRYPTION_KEY;
+  if(configured){if(!/^[a-fA-F0-9]{64}$/.test(configured))throw new Error('BACKUP_ENCRYPTION_KEY debe contener 64 caracteres hexadecimales.');return Buffer.from(configured,'hex');}
   await mkdir(path.dirname(keyFile),{recursive:true,mode:0o700});
   try {const key=Buffer.from((await readFile(keyFile,'utf8')).trim(),'hex');if(key.length!==32)throw new Error('La clave de recuperación no es válida.');return key;}
-  catch(e){if(e.code!=='ENOENT')throw e;const key=randomBytes(32);await writeFile(keyFile,key.toString('hex')+'\n',{mode:0o600,flag:'wx'});return key;}
+  catch(e){if(e.code!=='ENOENT'||!crear)throw e;const key=randomBytes(32);await writeFile(keyFile,key.toString('hex')+'\n',{mode:0o600,flag:'wx'});return key;}
 }
 export async function encrypt(source,target,key){const iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',key,iv);await writeFile(target,Buffer.concat([magic,iv]),{flag:'wx',mode:0o600});await pipeline(createReadStream(source),cipher,createWriteStream(target,{flags:'a'}));await appendFile(target,cipher.getAuthTag());}
 export async function decrypt(source,target,key){

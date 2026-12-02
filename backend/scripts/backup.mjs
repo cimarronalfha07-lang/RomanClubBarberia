@@ -19,7 +19,7 @@ try {
  const tar=path.join(work,'content.tar.gz');await run('tar',['-czf',tar,'-C',content,'.']);
  const filename='roman-club-'+new Date().toISOString().replace(/[:.]/g,'-')+'.rcbackup',output=path.join(base,filename);
  await encrypt(tar,output,key);await writeFile(output+'.sha256',await sha(output)+'  '+filename+'\n',{mode:0o600});
- console.log(JSON.stringify({ok:true,archivo:output,bytes:(await stat(output)).size,tablas:Object.keys(manifest.rows).length,claveRecuperacion:keyFile}));
+ console.log(JSON.stringify({ok:true,archivo:output,bytes:(await stat(output)).size,tablas:Object.keys(manifest.rows).length,claveRecuperacion:process.env.BACKUP_ENCRYPTION_KEY?'BACKUP_ENCRYPTION_KEY':keyFile}));
  console.log('Guarda la clave de recuperación por separado del respaldo. La clave no se muestra.');
 } catch(e){console.error('Copia no completada:',e.code||e.message);process.exitCode=1;}
 finally{if(work)await removeWork(work);await pool.end();}

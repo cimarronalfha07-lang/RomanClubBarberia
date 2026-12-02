@@ -1,13 +1,13 @@
 import mysql from 'mysql2/promise';
 import path from 'node:path';
 import {createReadStream} from 'node:fs';
-import {readFile,unlink,writeFile} from 'node:fs/promises';
+import {unlink,writeFile} from 'node:fs/promises';
 import {randomBytes} from 'node:crypto';
-import {base,keyFile,workDir,removeWork,decrypt,unpack,clientConfig,clientBinary,run,dumpRows} from './backup-lib.mjs';
+import {base,getKey,workDir,removeWork,decrypt,unpack,clientConfig,clientBinary,run,dumpRows} from './backup-lib.mjs';
 let work,admin,temporary;
 try {
  const backup=path.resolve(process.argv[2]||'');if(!process.argv[2])throw new Error('Indica el archivo .rcbackup que quieres comprobar.');
- const key=Buffer.from((await readFile(keyFile,'utf8')).trim(),'hex');if(key.length!==32)throw new Error('Clave inválida.');
+ const key=await getKey({crear:false});
  work=await workDir();const tar=path.join(work,'content.tar.gz');await decrypt(backup,tar,key);
  const content=path.join(work,'content'),manifest=await unpack(tar,content),sql=path.join(content,'database.sql');
  const counts=await dumpRows(sql);

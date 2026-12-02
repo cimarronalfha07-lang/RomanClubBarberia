@@ -15,14 +15,15 @@ import { prepararNotificaciones } from "./config/notificaciones.js";
 import { iniciarScheduler } from "./services/scheduler.js";
 import { prepararAlertas } from './config/alertas.js';
 import { iniciarAlertasPanel } from './services/alertas-panel.service.js';
+import { iniciarRespaldos } from './services/respaldo.service.js';
 
 const PORT = process.env.PORT || 4000;
-let server,pararScheduler,pararAlertas,cerrando=false;
+let server,pararScheduler,pararAlertas,pararRespaldos,cerrando=false;
 
 async function cerrar(codigo=0){
   if(cerrando)return;
   cerrando=true;
-  pararScheduler?.();pararAlertas?.();
+  pararScheduler?.();pararAlertas?.();pararRespaldos?.();
   // Bound draining, including open SSE streams; never delete WhatsApp credentials.
   const limite=setTimeout(()=>{server?.closeAllConnections();},20000);
   const salida=setTimeout(()=>process.exit(codigo || 1),25000);
@@ -74,7 +75,7 @@ process.on("uncaughtException", () => {
     await restaurarWhatsapp().catch((err) =>
       console.error("Restauración de WhatsApp:", err.message),
     );
-    if(!cerrando){pararScheduler=iniciarScheduler();pararAlertas=iniciarAlertasPanel();}
+    if(!cerrando){pararScheduler=iniciarScheduler();pararAlertas=iniciarAlertasPanel();pararRespaldos=iniciarRespaldos();}
   } catch (err) {
     console.error(diagnosticoArranque(err,etapa));
     process.exit(1);
