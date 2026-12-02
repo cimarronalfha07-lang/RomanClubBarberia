@@ -44,6 +44,14 @@ export async function clientConfig(dir,{user=process.env.DB_USER,password=proces
 }
 export function dumpBinary(){return process.env.DB_DUMP_BIN||(process.platform==='win32'?'C:/xampp/mysql/bin/mysqldump.exe':'mariadb-dump');}
 export function clientBinary(){return process.env.DB_CLIENT_BIN||(process.platform==='win32'?'C:/xampp/mysql/bin/mysql.exe':'mariadb');}
+export function transporteCliente(bin,env=process.env){
+ // MariaDB 11.4 tries TLS certificate verification against MySQL's auto-generated
+ // certificate. Only on Railway's authenticated, WireGuard-encrypted private
+ // network use that transport directly, just like the application's MySQL pool.
+ // Never apply this to public proxies, external hosts or arbitrary executables.
+ const privateRailway=env.RAILWAY_PROJECT_ID&&env.RAILWAY_ENVIRONMENT_ID&&/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.railway\.internal$/.test(env.DB_HOST||'');
+ return privateRailway&&/^mariadb(?:-dump)?(?:\.exe)?$/i.test(path.basename(bin))?['--skip-ssl']:[];
+}
 export async function copyTree(source,target){
  const info=await lstat(source).catch(e=>{if(e.code==='ENOENT')return null;throw e;});if(!info)return;
  if(info.isSymbolicLink())throw new Error('No se incluyen enlaces simbólicos en las copias.');

@@ -175,3 +175,8 @@ Configurar manualmente en R2 una regla Lifecycle para el prefijo `daily/`, elimi
 Restauración de ensayo: descargar un .rcbackup del bucket privado; colocar su clave original en BACKUP_ENCRYPTION_KEY en un entorno administrativo aislado y ejecutar `npm run backup:verificar -- RUTA`. El comando descifra, verifica archivos, importa SQL en una BD temporal y compara conteos; no reemplaza la BD del negocio. Restaurar producción requiere mantenimiento y un procedimiento específico con una copia previa, no ejecutar automáticamente el SQL sobre datos reales. El SQL y los archivos de WhatsApp se capturan durante actividad, sin snapshot atómico entre ambos; para una copia coordinada exacta usar mantenimiento.
 
 Pendiente de puesta en marcha: variables reales, lifecycle, primera subida a R2 y restauración de ensayo de esa copia de producción. Las pruebas locales del código no confirman la conexión real con R2.
+
+
+### Exportación MariaDB hacia MySQL privado de Railway
+
+El cliente MariaDB reciente puede dar MYSQL_2026 al comprobar el certificado autogenerado de MySQL. Solo cuando existen RAILWAY_PROJECT_ID y RAILWAY_ENVIRONMENT_ID, DB_HOST coincide exactamente con un servicio *.railway.internal y el ejecutable es mariadb o mariadb-dump, el exportador/verificador añade --skip-ssl: el transporte cifrado lo proporciona la red privada WireGuard de Railway, igual que en el pool mysql2 de la aplicación. No se modifica la validación TLS de R2 ni del navegador; tampoco se aplica a proxies públicos, hosts externos, ejecución local ni otros clientes. Las conexiones públicas requieren su propia configuración TLS válida; no usar esta excepción fuera de la red privada.

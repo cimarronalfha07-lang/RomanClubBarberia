@@ -4,12 +4,21 @@ import {Readable} from 'node:stream';
 import {createHash} from 'node:crypto';
 import {configuracionR2,verificarRemoto} from '../scripts/backup-r2-lib.mjs';
 import {respaldoPendiente,iniciarRespaldos} from '../src/services/respaldo.service.js';
-import {getKey,encrypt,decrypt} from '../scripts/backup-lib.mjs';
+import {getKey,encrypt,decrypt,transporteCliente} from '../scripts/backup-lib.mjs';
 import {mkdtemp,writeFile,readFile,rm} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {codigoRespaldo,diagnosticoRespaldo,codigoExportador} from '../src/utils/diagnostico-respaldo.js';
 import {spawnSync} from 'node:child_process';
+
+test('Transporte WireGuard se usa solo desde Railway hacia su DNS privado y cliente MariaDB',()=>{
+ const env={RAILWAY_PROJECT_ID:'test',RAILWAY_ENVIRONMENT_ID:'test',DB_HOST:'mysql.railway.internal'};
+ assert.deepEqual(transporteCliente('mariadb-dump',env),['--skip-ssl']);
+ assert.deepEqual(transporteCliente('/usr/bin/mariadb',env),['--skip-ssl']);
+ for(const host of ['reseau.proxy.rlwy.net','mysql.railway.internal.evil.com','127.0.0.1','mysql','MYSQL.railway.internal','railway.internal'])assert.deepEqual(transporteCliente('mariadb-dump',{...env,DB_HOST:host}),[]);
+ assert.deepEqual(transporteCliente('mariadb-dump',{...env,RAILWAY_ENVIRONMENT_ID:''}),[]);
+ assert.deepEqual(transporteCliente('mysqldump',env),[]);
+});
 
 test('R2 restringe endpoint y exige clave de recuperación antes de transmitir datos',()=>{
  const env={BACKUP_R2_ENDPOINT:'https://'+'a'.repeat(32)+'.r2.cloudflarestorage.com',BACKUP_R2_BUCKET:'romanclub-respaldos',BACKUP_R2_ACCESS_KEY_ID:'test-id',BACKUP_R2_SECRET_ACCESS_KEY:'test-secret',BACKUP_ENCRYPTION_KEY:'b'.repeat(64)};

@@ -2,7 +2,7 @@ import path from 'node:path';
 import {mkdir,writeFile,unlink,stat} from 'node:fs/promises';
 import {pool} from '../src/config/db.js';
 import {uploadsPath,whatsappPath} from '../src/config/almacenamiento.js';
-import {backend,base,keyFile,workDir,removeWork,getKey,copyTree,fileList,run,dumpBinary,clientConfig,encrypt,sha,dumpRows} from './backup-lib.mjs';
+import {backend,base,keyFile,workDir,removeWork,getKey,copyTree,fileList,run,dumpBinary,clientConfig,encrypt,sha,dumpRows,transporteCliente} from './backup-lib.mjs';
 import {codigoRespaldo} from '../src/utils/diagnostico-respaldo.js';
 let work,stage='conexión MySQL';
 try {
@@ -12,7 +12,7 @@ try {
  const key=await getKey();work=await workDir();const content=path.join(work,'content');await mkdir(content);
  const config=await clientConfig(work),sql=path.join(content,'database.sql');
  stage='exportación MySQL';
- try {await run(dumpBinary(),['--defaults-extra-file='+config,'--single-transaction','--skip-lock-tables','--skip-add-locks','--skip-add-drop-table','--skip-extended-insert','--complete-insert','--hex-blob','--skip-comments','--no-tablespaces','--default-character-set=utf8mb4','--result-file='+sql,database]);}finally{await unlink(config).catch(()=>{});}
+ try {await run(dumpBinary(),['--defaults-extra-file='+config,...transporteCliente(dumpBinary()),'--single-transaction','--skip-lock-tables','--skip-add-locks','--skip-add-drop-table','--skip-extended-insert','--complete-insert','--hex-blob','--skip-comments','--no-tablespaces','--default-character-set=utf8mb4','--result-file='+sql,database]);}finally{await unlink(config).catch(()=>{});}
  stage='archivos y cifrado';await copyTree(uploadsPath,path.join(content,'uploads'));
  await copyTree(whatsappPath,path.join(content,'whatsapp'));
  await mkdir(path.join(content,'configuration'));await copyTree(path.join(backend,'.env'),path.join(content,'configuration/backend.env'));
