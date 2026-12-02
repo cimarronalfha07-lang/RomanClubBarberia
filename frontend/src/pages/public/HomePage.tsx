@@ -38,7 +38,7 @@ export default function HomePage() {
       <Team equipo={equipo} />
       <Gallery imagenes={galeria} />
       <BookingCTA servicios={servicios} config={config} />
-      <Location config={config} />
+      <Location config={config} equipo={equipo} />
       <Faq config={config} />
       </>}
     </>

@@ -1,14 +1,12 @@
-import { useState } from 'react';
+import { useRef,useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Clock, MessageCircle } from 'lucide-react';
 import type { Servicio, CategoriaServicio, ConfigSitio } from '../../types';
 import { formatCOP } from '../../utils/format';
 
-const tabs: { key: CategoriaServicio | 'TODOS'; label: string }[] = [
-  { key: 'TODOS', label: 'Todos' },
+const tabs: { key: CategoriaServicio; label: string }[] = [
   { key: 'BARBERIA', label: 'Barbería' },
   { key: 'MANICURISMO', label: 'Manicurismo' },
-  { key: 'OTRO', label: 'Otros' },
 ];
 
 const pasos = [
@@ -20,8 +18,12 @@ const pasos = [
 
 // Sección unificada: lista de precios + llamado a reservar (que lleva a /reservar)
 export default function BookingCTA({ servicios, config }: { servicios: Servicio[]; config: ConfigSitio }) {
-  const [tab, setTab] = useState<CategoriaServicio | 'TODOS'>('TODOS');
-  const filtrados = tab === 'TODOS' ? servicios : servicios.filter((s) => s.categoria === tab);
+  const [tab, setTab] = useState<CategoriaServicio>('BARBERIA');
+  const [pagina,setPagina]=useState(0);
+  const inicio=useRef<{x:number;y:number}|null>(null);
+  const filtrados = servicios.filter((s) => s.categoria === tab);
+  const paginas=Math.max(1,Math.ceil(filtrados.length/4)),actual=Math.min(pagina,paginas-1);
+  const visibles=filtrados.slice(actual*4,actual*4+4);
 
   return (
     <section id="citas" className="border-y border-white/5 bg-ink-900/50 py-10 sm:py-14 lg:py-16">
@@ -37,7 +39,7 @@ export default function BookingCTA({ servicios, config }: { servicios: Servicio[
           <div className="lg:col-span-3">
             <div className="mb-5 flex flex-wrap gap-2">
               {tabs.map((t) => (
-                <button key={t.key} onClick={() => setTab(t.key)}
+                <button key={t.key} aria-pressed={tab===t.key} onClick={() => {setTab(t.key);setPagina(0);}}
                   className={`rounded-full px-4 py-1.5 text-sm font-semibold transition ${
                     tab === t.key ? 'bg-gold-gradient text-ink-900' : 'border border-white/10 text-gray-300 hover:border-gold/40'
                   }`}>
@@ -45,18 +47,19 @@ export default function BookingCTA({ servicios, config }: { servicios: Servicio[
                 </button>
               ))}
             </div>
-            <div className="grid gap-2.5 sm:grid-cols-2">
-              {filtrados.map((s) => (
+            <div className="grid touch-pan-y gap-2.5 sm:grid-cols-2" aria-live="polite" onTouchStart={e=>{inicio.current={x:e.touches[0].clientX,y:e.touches[0].clientY};}} onTouchEnd={e=>{const p=inicio.current;inicio.current=null;if(!p)return;const dx=e.changedTouches[0].clientX-p.x,dy=e.changedTouches[0].clientY-p.y;if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy))setPagina(Math.max(0,Math.min(paginas-1,actual+(dx<0?1:-1))));}}>
+              {visibles.map((s) => (
                 <div key={s.id_servicio} className="flex items-center justify-between gap-3 rounded-xl border border-white/5 bg-ink-100/60 px-4 py-3 transition hover:border-gold/30">
-                  <div>
+                  <div className="min-w-0">
                     <p className="text-sm font-medium text-white">{s.nombre}</p>
                     <p className="flex items-center gap-1 text-xs text-gray-400"><Clock className="h-3 w-3" /> {s.duracion_minutos} min</p>
                   </div>
-                  <span className="font-display font-bold text-gold">{formatCOP(s.precio)}</span>
+                  <span className="shrink-0 whitespace-nowrap font-display font-bold text-gold">{formatCOP(s.precio)}</span>
                 </div>
               ))}
-              {!filtrados.length && <p className="col-span-2 text-sm text-gray-400">No hay servicios en esta categoría.</p>}
+              {!filtrados.length && <p className="sm:col-span-2 text-sm text-gray-400">No hay servicios en esta categoría.</p>}
             </div>
+            {paginas>1&&<nav aria-label="Páginas de servicios" className="mt-4 flex flex-wrap items-center justify-between gap-2"><button type="button" disabled={actual===0} onClick={()=>setPagina(actual-1)} className="min-h-11 rounded-full border border-gold/30 px-4 text-sm text-gold disabled:opacity-40">← Anterior</button><span className="text-xs text-gray-400">{actual+1} de {paginas}</span><button type="button" disabled={actual===paginas-1} onClick={()=>setPagina(actual+1)} className="min-h-11 rounded-full border border-gold/30 px-4 text-sm text-gold disabled:opacity-40">Siguiente →</button></nav>}
           </div>
 
           {/* CTA de reserva */}

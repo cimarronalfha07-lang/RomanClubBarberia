@@ -106,7 +106,7 @@ export default function BookingPage() {
   }, []);
 
   const categorias = useMemo(
-    () => Array.from(new Set(servicios.map((s) => s.categoria))),
+    () => (['BARBERIA','MANICURISMO'] as CategoriaServicio[]).filter(c=>servicios.some(s=>s.categoria===c)),
     [servicios]
   );
   const serviciosCat = servicios.filter((s) => s.categoria === categoria);
@@ -406,9 +406,7 @@ export default function BookingPage() {
                     <span className="font-display text-xl font-semibold text-white">
                       {c === 'BARBERIA'
                         ? 'Barbería'
-                        : c === 'MANICURISMO'
-                          ? 'Manicurismo'
-                          : 'Otros'}
+                        : 'Manicurismo'}
                     </span>
                     <span className="text-xs text-gray-500">
                       {servicios.filter((s) => s.categoria === c).length}{' '}

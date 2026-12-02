@@ -1,54 +1,27 @@
-import { type ComponentType } from 'react';
-import { MapPin, Phone, Clock, MessageCircle } from 'lucide-react';
-import type { ConfigSitio } from '../../types';
-
-export default function Location({ config }: { config: ConfigSitio }) {
-  // El mapa siempre ubica la dirección configurada
-  const direccion = config.direccion || 'Calle 16 No 40A 35, Villa María, Villavicencio, Colombia';
-  const mapsEmbed = `https://maps.google.com/maps?q=${encodeURIComponent(direccion)}&z=16&output=embed`;
-
-  return (
-    <section id="ubicacion" className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-10 sm:py-14 lg:py-16">
-      <div className="text-center">
-        <span className="section-eyebrow">Te esperamos</span>
-        <h2 className="section-title">Ubicación y horarios</h2>
-      </div>
-
-      <div className="mt-7 grid gap-5 sm:mt-10 sm:gap-8 lg:grid-cols-2">
-        <div className="overflow-hidden rounded-2xl border border-white/10">
-          <iframe title="Ubicación" src={mapsEmbed} className="h-60 w-full sm:h-80" loading="lazy" />
-        </div>
-
-        <div className="flex flex-col justify-center gap-6">
-          <InfoRow icon={MapPin} title="Dirección" value={config.direccion || 'Villavicencio, Meta'} />
-          <InfoRow icon={Phone} title="Teléfono / WhatsApp" value={config.telefono || '—'} />
-          <div className="rounded-2xl border border-white/5 bg-ink-100/60 p-4 sm:p-6">
-            <h3 className="mb-3 flex items-center gap-2 font-semibold text-white"><Clock className="h-5 w-5 text-gold" /> Horarios de atención</h3>
-            <ul className="space-y-1.5 text-sm text-gray-400">
-              {config.horario_semana && <li>{config.horario_semana}</li>}
-              {config.horario_sabado && <li>{config.horario_sabado}</li>}
-              {config.horario_domingo && <li>{config.horario_domingo}</li>}
-            </ul>
-          </div>
-          {config.whatsapp && (
-            <a href={`https://wa.me/${config.whatsapp}`} target="_blank" rel="noreferrer" className="btn-gold w-full sm:w-fit">
-              <MessageCircle className="h-4 w-4" /> Escríbenos por WhatsApp
-            </a>
-          )}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function InfoRow({ icon: Icon, title, value }: { icon: ComponentType<{ className?: string }>; title: string; value: string }) {
-  return (
-    <div className="flex items-start gap-4">
-      <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl bg-gold/10 text-gold"><Icon className="h-5 w-5" /></div>
-      <div>
-        <p className="text-xs uppercase tracking-wide text-gray-400">{title}</p>
-        <p className="text-white">{value}</p>
-      </div>
-    </div>
-  );
+import {MapPin,Phone,Clock,MessageCircle} from 'lucide-react';
+import type {ConfigSitio,Usuario} from '../../types';
+import {formatHora} from '../../utils/format';
+import {DIAS_ATENCION_DEFAULT} from '../../utils/horario';
+const dias=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+export default function Location({config,equipo}:{config:ConfigSitio;equipo:Usuario[]}){
+ const direccion=config.direccion?.trim();
+ const mapsEmbed=direccion?`https://maps.google.com/maps?q=${encodeURIComponent(direccion)}&z=16&output=embed`:null;
+ const profesionales=equipo.filter(p=>p.especialidad==='BARBERO'||p.especialidad==='MANICURISTA');
+ return <section id="ubicacion" className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8 lg:py-16">
+  <div className="text-center"><span className="section-eyebrow">Te esperamos</span><h2 className="section-title">Ubicación y horarios</h2><p className="mx-auto mt-3 max-w-2xl text-sm text-gray-400">Consulta los días, horarios y contacto de quien te atenderá.</p></div>
+  <div className="mt-7 grid items-start gap-5 sm:mt-10 lg:grid-cols-2 lg:gap-8">
+   <div className="min-w-0 overflow-hidden rounded-2xl border border-white/10 bg-ink-100/60">
+    {mapsEmbed?<iframe title="Ubicación de la barbería" src={mapsEmbed} className="h-60 w-full sm:h-80" loading="lazy"/>:<div className="flex min-h-40 flex-col items-center justify-center gap-3 p-6 text-center text-gray-400"><MapPin className="h-8 w-8 text-gold"/><p>Consulta la ubicación del local con tu profesional.</p></div>}
+    {direccion&&<p className="flex items-start gap-2 p-4 text-sm text-white"><MapPin className="mt-0.5 h-4 w-4 shrink-0 text-gold"/>{direccion}</p>}
+   </div>
+   <div className="min-w-0 space-y-3"><h3 className="flex items-center gap-2 font-display text-lg font-semibold text-white"><Clock className="h-5 w-5 text-gold"/>Atención por profesional</h3>
+    {!profesionales.length&&<p className="text-sm text-gray-400">Pronto publicaremos los horarios y contactos del equipo.</p>}
+    {profesionales.map(p=>{
+     const telefono=p.telefono?.trim(),digitos=telefono?.replace(/\D/g,''),whatsapp=digitos?.length===10?'57'+digitos:digitos;
+     const atencion=p.dias_atencion??DIAS_ATENCION_DEFAULT;
+     return <article key={p.id_usuario} className="min-w-0 rounded-2xl border border-white/10 bg-ink-100/60 p-4 sm:p-5"><h4 className="break-words font-display text-lg font-semibold text-white">{p.nombre}</h4><p className="mt-1 text-xs font-medium text-gold">{p.especialidad==='BARBERO'?'Barbería':'Manicurismo'}</p><p className="mt-3 text-sm leading-relaxed text-gray-300">{atencion.length?[1,2,3,4,5,6,0].filter(d=>atencion.includes(d)).map(d=>dias[d]).join(' · '):'Sin días de atención disponibles'}</p><p className="mt-2 flex items-center gap-2 text-sm text-gray-400"><Clock className="h-4 w-4 shrink-0"/>{p.hora_apertura&&p.hora_cierre?`${formatHora(p.hora_apertura)} a ${formatHora(p.hora_cierre)}`:'Horario por confirmar'}</p>{telefono?<div className="mt-4 flex flex-wrap items-center gap-3"><a href={'tel:'+(telefono.startsWith('+')?'+':'')+digitos} className="flex min-h-11 items-center gap-2 break-all text-sm text-white"><Phone className="h-4 w-4 shrink-0 text-gold"/>{telefono}</a>{whatsapp&&/^[1-9]\d{10,14}$/.test(whatsapp)&&<a href={'https://wa.me/'+whatsapp} target="_blank" rel="noreferrer" className="flex min-h-11 items-center gap-2 rounded-full border border-green-500/30 px-3 text-xs font-semibold text-green-300"><MessageCircle className="h-4 w-4"/>WhatsApp</a>}</div>:<p className="mt-3 text-xs text-gray-500">Contacto por confirmar</p>}</article>;
+    })}
+   </div>
+  </div>
+ </section>;
 }

@@ -47,6 +47,12 @@ test('Historial de clientes: cinco citas iniciales, páginas limitadas y aislami
       const r=await fetch(`http://127.0.0.1:${server.address().port}/api${path}`,{method,headers:{Authorization:'Bearer '+generarToken({id:usuario}),'Content-Type':'application/json'},body:JSON.stringify(body)});
       return {status:r.status,body:await r.json()};
     };
+    await pool.query("UPDATE usuarios SET telefono='3001234567' WHERE id_usuario=?",[users[1]]);
+    await pool.query("INSERT INTO empleados_perfiles(id_usuario,especialidad,hora_apertura,hora_cierre,dias_atencion) VALUES (?,'BARBERO','09:30','15:45','[2,4]')",[users[1]]);
+    const equipo=await fetch(`http://127.0.0.1:${server.address().port}/api/usuarios/public/equipo`).then(r=>r.json());
+    const profesional=equipo.data.find(p=>p.id_usuario===users[1]);
+    assert.equal(profesional.telefono,'3001234567');assert.equal(profesional.hora_apertura,'09:30:00');assert.equal(profesional.hora_cierre,'15:45:00');assert.deepEqual(profesional.dias_atencion,[2,4]);
+    assert(!Object.hasOwn(profesional,'email'));assert(!Object.hasOwn(profesional,'password_hash'));
     const creado=await request('/clientes',users[1],'POST',{documento:randomUUID().slice(0,20),nombre:'Cliente creado por empleado',telefono:'3001234567'});
     assert.equal(creado.status,201);
     assert.equal((await request('/clientes/'+creado.body.id,users[1],'PUT',{nombre:'Cliente editado por empleado',telefono:'3007654321'})).status,200);

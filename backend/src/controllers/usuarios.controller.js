@@ -25,7 +25,7 @@ const esVerdadero = (v) => v === 1 || v === "1" || v === true || v === "true";
 // GET /api/usuarios/public/equipo - datos no sensibles para la web
 export const equipoPublic = asyncHandler(async (_req, res) => {
   const [rows] = await pool.query(`
-    SELECT u.id_usuario, u.nombre, u.rol, p.especialidad, p.bio, p.foto_url, p.dias_atencion
+    SELECT u.id_usuario, u.nombre, CASE WHEN p.especialidad IN ('BARBERO','MANICURISTA') THEN u.telefono ELSE NULL END telefono, u.rol, p.especialidad, p.bio, p.foto_url, p.dias_atencion,p.hora_apertura,p.hora_cierre
     FROM usuarios u
     LEFT JOIN empleados_perfiles p ON p.id_usuario = u.id_usuario
     WHERE u.estado = 'ACTIVO'
