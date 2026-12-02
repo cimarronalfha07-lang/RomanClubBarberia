@@ -1,7 +1,8 @@
 import {useLogo} from '../../services/MarcaContext';
-import {MapPin,Phone,Mail,MessageCircle,Camera,Clock} from 'lucide-react';
+import {MapPin,Phone,Mail,MessageCircle,Clock} from 'lucide-react';
 import type {ConfigSitio,Usuario} from '../../types';
-import {DIRECCION_NEGOCIO,MAPS_NEGOCIO} from '../../utils/negocio';
+import {DIRECCION_NEGOCIO,MAPS_NEGOCIO,INSTAGRAM_NEGOCIO} from '../../utils/negocio';
+import InstagramIcon from '../InstagramIcon';
 import {formatHora} from '../../utils/format';
 import {DIAS_ATENCION_DEFAULT} from '../../utils/horario';
 
@@ -40,7 +41,7 @@ export default function Footer({config,equipo}:{config:ConfigSitio;equipo:Usuari
    </div>
    <div className="min-w-0">
     <h3 className="mb-3 font-semibold text-white">Síguenos</h3>
-    <a href="https://www.instagram.com/romanclubbarberia/" target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-2 break-all text-sm text-gold"><Camera className="h-5 w-5 shrink-0"/>@romanclubbarberia</a>
+    <a href={INSTAGRAM_NEGOCIO} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-2 break-all text-sm text-gold"><InstagramIcon className="h-5 w-5 shrink-0"/>@romanclubbarberia</a>
     {(config.facebook||config.tiktok)&&<div className="flex flex-wrap gap-4 text-sm text-gold">{config.facebook&&<a href={config.facebook} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center">Facebook</a>}{config.tiktok&&<a href={config.tiktok} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center">TikTok</a>}</div>}
     <p className="mt-2 text-sm leading-relaxed text-gray-400">Conoce nuestros trabajos y novedades en Instagram.</p>
     <a href={MAPS_NEGOCIO} target="_blank" rel="noreferrer" className="mt-4 inline-flex min-h-11 items-center gap-2 text-sm text-gold"><MapPin className="h-4 w-4 shrink-0"/>Encuéntranos en Google Maps</a>
