@@ -73,6 +73,10 @@ test('Dos propietarios: ingresos propios, comisiones, productos, costos, abonos,
     const anticipo=await post('/finanzas/entregas',b,{...entrega,clave:clave(),tipo:'ANTICIPO',valor:15000});
     let saldoEmpleado=await call('/finanzas/entregas',eb);
     assert.equal(saldoEmpleado.data.saldos[0].anticipoDisponible,5000);
+    assert.equal(saldoEmpleado.data.persona,eb,'professional only receives their own payment balances');
+    assert(saldoEmpleado.data.historial.every(h=>h.id_persona===eb),'payment history belongs only to the signed-in professional');
+    const consultaAdmin=await call('/finanzas/entregas?persona='+eb,b);
+    assert.equal(consultaAdmin.status,200);assert.deepEqual(consultaAdmin.data.saldos,saldoEmpleado.data.saldos,'administrator can inspect the same professional balances');
     assert.equal((await call('/finanzas/entregas?persona='+em,eb)).status,403);
     assert.equal((await call('/finanzas/entregas/'+anticipo.id+'/anular',m,'POST',{motivo:'Error de prueba'})).status,404);
     await post('/finanzas/entregas/'+anticipo.id+'/anular',b,{motivo:'Anticipo registrado por error'});
