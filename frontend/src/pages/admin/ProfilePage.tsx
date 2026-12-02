@@ -1,4 +1,5 @@
 import { useLiveQuery } from '../../services/tiempo-real';
+import LogoEditor from '../../components/LogoEditor';
 import DiasAtencion from '../../components/DiasAtencion';
 import { DIAS_ATENCION_DEFAULT } from '../../utils/horario';
 import TimeField from "../../components/TimeField";
@@ -39,7 +40,7 @@ export default function ProfilePage() {
       </p>
     );
   if (!perfil) return <LoadingSpinner />;
-  return <ProfileEditor perfil={perfil} servicios={servicios} />;
+  return <div className="space-y-5">{perfil.rol==='ADMIN'&&<LogoEditor/>}<ProfileEditor perfil={perfil} servicios={servicios} /></div>;
 }
 function ProfileEditor({
   perfil,

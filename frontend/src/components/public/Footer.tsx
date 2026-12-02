@@ -1,14 +1,16 @@
+import {useLogo} from '../../services/MarcaContext';
 import { MapPin, Phone, Mail, MessageCircle } from 'lucide-react';
 import type { ConfigSitio } from '../../types';
 
 export default function Footer({ config }: { config: ConfigSitio }) {
+  const logo=useLogo();
   const year = new Date().getFullYear();
   return (
     <footer id="contacto" className="border-t border-white/10 bg-ink-900">
       <div className="mx-auto grid max-w-7xl gap-7 lg:gap-10 px-4 sm:px-6 lg:px-8 py-10 sm:py-14 sm:grid-cols-2 lg:grid-cols-4">
         <div className="lg:col-span-1">
           <div className="flex items-center gap-3">
-            <img src="/img/logo.webp" alt="Roman Club" className="h-14 w-14 rounded-full ring-1 ring-gold/40" />
+            <img src={logo} alt="Roman Club" className="h-14 w-14 rounded-full ring-1 ring-gold/40" />
             <div>
               <p className="font-display text-lg font-bold text-white">Roman Club</p>
               <p className="text-[10px] uppercase tracking-[0.3em] text-gold">Barbería</p>

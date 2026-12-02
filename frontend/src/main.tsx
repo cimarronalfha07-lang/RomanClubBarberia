@@ -8,6 +8,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App';
+import {MarcaProvider} from './services/MarcaContext';
 import { AuthProvider } from './services/AuthContext';
 import { ToastProvider } from './components/Toast';
 import './index.css';
@@ -17,7 +18,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     <BrowserRouter>
       <ToastProvider>
         <AuthProvider>
-          <App />
+          <MarcaProvider><App /></MarcaProvider>
         </AuthProvider>
       </ToastProvider>
     </BrowserRouter>

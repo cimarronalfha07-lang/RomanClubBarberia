@@ -1,3 +1,4 @@
+import {useLogo} from '../../services/MarcaContext';
 import { useLiveQuery } from '../../services/tiempo-real';
 import { APERTURA, CIERRE, DIAS_SEMANA, DIAS_ATENCION_DEFAULT, MESES, toMin, toHHMM, toHora12, ymd, horaAMin, calcularSlots, type BusyRange } from '../../utils/horario';
 import { useEffect, useMemo, useState, useRef } from 'react';
@@ -25,6 +26,7 @@ interface Prof {
 }
 
 export default function BookingPage() {
+  const logo=useLogo();
   const toast = useToast();
 
   const [config, setConfig] = useState<ConfigSitio>({});
@@ -355,7 +357,7 @@ export default function BookingPage() {
         <div className="mx-auto flex max-w-4xl items-center justify-between px-4 sm:px-6 py-3">
           <Link to="/" className="flex min-w-0 items-center gap-3">
             <img
-              src="/img/logo.webp"
+              src={logo}
               alt="Roman Club"
               className="h-10 w-10 rounded-full ring-1 ring-gold/40"
             />

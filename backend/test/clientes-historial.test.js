@@ -4,6 +4,10 @@ import { randomUUID } from 'node:crypto';
 import { pool } from '../src/config/db.js';
 import { generarToken } from '../src/utils/jwt.js';
 import app from '../src/app.js';
+import sharp from 'sharp';
+import path from 'node:path';
+import {unlink} from 'node:fs/promises';
+import {uploadsPath} from '../src/config/almacenamiento.js';
 
 test('Historial de clientes: cinco citas iniciales, páginas limitadas y aislamiento por profesional', async () => {
   const pref = 'qa-historial-' + randomUUID();
@@ -39,6 +43,32 @@ test('Historial de clientes: cinco citas iniciales, páginas limitadas y aislami
     assert.equal(own.total_citas, 1);
     assert.equal(own.historial.length, 1);
     for (const q of ['?pagina=0', '?pagina[]=1', '?limite=100', '?limite=-1', '?pagina=1&pagina=2']) assert.equal((await get(q)).status, 400);
+    const request=async(path,usuario,method,body)=>{
+      const r=await fetch(`http://127.0.0.1:${server.address().port}/api${path}`,{method,headers:{Authorization:'Bearer '+generarToken({id:usuario}),'Content-Type':'application/json'},body:JSON.stringify(body)});
+      return {status:r.status,body:await r.json()};
+    };
+    const creado=await request('/clientes',users[1],'POST',{documento:randomUUID().slice(0,20),nombre:'Cliente creado por empleado',telefono:'3001234567'});
+    assert.equal(creado.status,201);
+    assert.equal((await request('/clientes/'+creado.body.id,users[1],'PUT',{nombre:'Cliente editado por empleado',telefono:'3007654321'})).status,200);
+    assert.equal((await request('/clientes/'+creado.body.id,users[1],'DELETE')).status,200);
+    assert.equal((await request('/whatsapp/codigo',users[1],'POST',{telefono:'incorrecto'})).status,400,'invalid pairing requests never contact WhatsApp');
+    assert.equal((await request('/configuracion/logo',users[1],'PUT',{})).status,403,'only administrators can upload a logo');
+    assert.equal((await request('/configuracion/logo',users[0],'PUT',{})).status,400,'an administrator must supply a validated image');
+    const [[previo]]=await pool.query("SELECT valor FROM configuracion_sitio WHERE clave='logo_url'");
+    let archivoLogo;
+    try{
+      const imagen=await sharp({create:{width:8,height:8,channels:4,background:'#c9a24b'}}).png().toBuffer();
+      const form=new FormData();form.append('logo_file',new Blob([imagen],{type:'image/png'}),'logo.png');
+      const r=await fetch(`http://127.0.0.1:${server.address().port}/api/configuracion/logo`,{method:'PUT',headers:{Authorization:'Bearer '+generarToken({id:users[0]})},body:form});
+      const b=await r.json();assert.equal(r.status,200);
+      assert.match(b.logo_url,/^\/uploads\/site\/[a-f0-9-]+\.webp$/);archivoLogo=path.join(uploadsPath,'site',path.basename(b.logo_url));
+      const publico=await fetch(`http://127.0.0.1:${server.address().port}/api/configuracion/public`).then(r=>r.json());
+      assert.equal(publico.data.logo_url,b.logo_url,'uploaded branding is persisted and publicly available');
+    }finally{
+      if(previo)await pool.query("UPDATE configuracion_sitio SET valor=? WHERE clave='logo_url'",[previo.valor]);
+      else await pool.query("DELETE FROM configuracion_sitio WHERE clave='logo_url'");
+      if(archivoLogo)await unlink(archivoLogo);
+    }
   } finally {
     if (cliente) {
       await pool.query('DELETE FROM citas WHERE id_cliente=?', [cliente]);

@@ -1,3 +1,4 @@
+import {useLogo} from '../../services/MarcaContext';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../services/AuthContext';
@@ -14,6 +15,7 @@ const links = [
 ];
 
 export default function Navbar() {
+  const logo=useLogo();
   const { user } = useAuth();
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
@@ -39,7 +41,7 @@ export default function Navbar() {
       <nav className="mx-auto flex max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8 py-3">
         <a href="#inicio" className="flex items-center gap-3">
           <img
-            src="/img/logo-small.webp"
+            src={logo==='/img/logo.webp'?'/img/logo-small.webp':logo}
             width="48" height="48"
             alt="Roman Club"
             className="h-12 w-12 rounded-full ring-1 ring-gold/40"

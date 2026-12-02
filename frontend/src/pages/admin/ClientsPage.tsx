@@ -3,7 +3,6 @@ import { useEffect, useState } from 'react';
 import { clientesApi } from '../../services';
 import { getApiError } from '../../services/api';
 import type { Cliente } from '../../types';
-import { useAuth } from '../../services/AuthContext';
 import { useToast } from '../../components/Toast';
 import { Badge, Button, Card, EmptyState, Input, LoadingSpinner } from '../../components/ui';
 import { Modal, ConfirmDialog } from '../../components/Modal';
@@ -11,8 +10,6 @@ import { IdCard, Phone, Trash2, Pencil } from 'lucide-react';
 import { formatCOP, formatFecha } from '../../utils/format';
 
 export default function ClientsPage() {
-  const { user } = useAuth();
-  const isAdmin = user?.rol === 'ADMIN';
   const toast = useToast();
   const [items, setItems] = useState<Cliente[]>([]);
   const [loading, setLoading] = useState(true);
@@ -48,7 +45,7 @@ export default function ClientsPage() {
             <Input placeholder="Buscar por documento, nombre o teléfono" value={q} onChange={(e) => setQ(e.target.value)} className="w-full sm:w-64" />
             <Button variant="outline" type="submit">Buscar</Button>
           </form>
-          {isAdmin && <Button className="whitespace-nowrap" onClick={() => { setEditing(null); setOpen(true); }}>+ Nuevo cliente</Button>}
+          {<Button className="whitespace-nowrap" onClick={() => { setEditing(null); setOpen(true); }}>+ Nuevo cliente</Button>}
         </div>
       </div>
 
@@ -74,8 +71,8 @@ export default function ClientsPage() {
               </div>
               <div className="mt-4 flex flex-wrap gap-2">
                 <Button variant="outline" className="flex-1 !py-1.5" onClick={() => verDetalle(c)}>Ver historial</Button>
-                {isAdmin && <Button variant="ghost" className="!py-1.5" onClick={() => { setEditing(c); setOpen(true); }}><Pencil className="h-4 w-4" /></Button>}
-                {isAdmin && <Button variant="danger" aria-label="Eliminar" className="!py-1.5" onClick={() => setDel(c)}><Trash2 className="h-4 w-4" /></Button>}
+                {<Button variant="ghost" className="!py-1.5" onClick={() => { setEditing(c); setOpen(true); }}><Pencil className="h-4 w-4" /></Button>}
+                {<Button variant="danger" aria-label="Eliminar" className="!py-1.5" onClick={() => setDel(c)}><Trash2 className="h-4 w-4" /></Button>}
               </div>
             </Card>
           ))}

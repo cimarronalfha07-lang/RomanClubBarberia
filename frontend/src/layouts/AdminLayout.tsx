@@ -1,3 +1,4 @@
+import {useLogo} from '../services/MarcaContext';
 import CampanaNotificaciones from '../components/CampanaNotificaciones';
 import EstadoTiempoReal from '../components/EstadoTiempoReal';
 import { useEffect, useRef, useState, type ComponentType } from 'react';
@@ -52,6 +53,7 @@ const menu: MenuItem[] = [
 ];
 
 export default function AdminLayout() {
+  const logo=useLogo();
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
@@ -95,7 +97,7 @@ export default function AdminLayout() {
       >
         <div className="flex shrink-0 items-center gap-3 border-b border-white/10 px-5 py-5">
           <img
-            src="/img/logo.webp"
+            src={logo}
             alt="Roman Club"
             className="h-11 w-11 rounded-full ring-1 ring-gold/40"
           />

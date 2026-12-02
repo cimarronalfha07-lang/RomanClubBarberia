@@ -1,8 +1,10 @@
+import {useLogo} from '../../services/MarcaContext';
 import { Link } from 'react-router-dom';
 import type { ConfigSitio } from '../../types';
 import { resolveImg } from '../../utils/format';
 
 export default function Hero({ config }: { config: ConfigSitio }) {
+  const logo=useLogo();
   const heroSource = config.hero_imagen || '/img/NiggaBarber.webp';
   const heroImg = resolveImg(heroSource, 1280);
   const heroSrcSet = heroSource.startsWith('/uploads/') ? `${resolveImg(heroSource,480)} 480w, ${resolveImg(heroSource,768)} 768w, ${heroImg} 1280w` : heroSource === '/img/NiggaBarber.png' || heroSource === '/img/NiggaBarber.webp' ? '/img/NiggaBarber-480.webp 480w, /img/NiggaBarber.webp 675w' : undefined;
@@ -41,7 +43,7 @@ export default function Hero({ config }: { config: ConfigSitio }) {
         <div className="hidden justify-center lg:flex">
           <div className="relative">
             <div className="absolute -inset-6 rounded-full bg-gold/20 blur-3xl" />
-            <img src="/img/logo.webp" width="320" height="320" decoding="async" alt="Logo" className="relative h-80 w-80 rounded-full object-cover shadow-gold ring-2 ring-gold/30" />
+            <img src={logo} width="320" height="320" decoding="async" alt="Logo" className="relative h-80 w-80 rounded-full object-cover shadow-gold ring-2 ring-gold/30" />
           </div>
         </div>
       </div>

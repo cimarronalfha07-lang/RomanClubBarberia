@@ -61,3 +61,12 @@ Cada entrega conserva destinatario, área, propietario, importe, concepto, méto
 En Empleados → Comisión se configura un único porcentaje por empleado que aplica a todos sus servicios. Los servicios no tienen porcentajes propios. La comisión del empleado sigue siendo necesaria para habilitar sus citas. Cada cobro conserva el porcentaje aplicado, también al corregirlo. Asignaciones de propietarios, comisiones por empleado y entregas guardan responsable, fecha y valores anteriores/posteriores en el historial financiero. Las operaciones y correcciones de cobros conservan sus comprobantes y trazabilidad específicos.
 
 Se mantiene fuera de la interfaz el cierre manual de efectivo que se había descartado. Los administradores conservan gestión compartida de inventario y gastos; la restricción por propietario se aplica a las entregas y retiros. Los comprobantes se generan desde los registros; no se añadió carga de archivos de facturas externas.
+
+
+## Marca, clientes y vinculación desde celular
+
+En Usuario, los administradores pueden subir el logo del negocio. El servidor valida y convierte la imagen a WebP, guarda el archivo en el volumen de imágenes y su ruta en `configuracion_sitio.logo_url`. El logo se comparte entre inicio, navegación, reserva, login y panel; el cambio no modifica las fotos personales. Los empleados no pueden cambiar la marca.
+
+Administradores y empleados pueden crear, editar y eliminar fichas del directorio compartido de clientes. El historial de citas mostrado sigue limitado al profesional autenticado. La confirmación de eliminación avisa que las citas quedarán sin vincular; los registros de las citas conservan sus datos y las finanzas no se recalculan.
+
+En WhatsApp se conserva el QR y se añade Obtener código de vinculación. Desde un iPhone u otro teléfono se introduce el número con país, se solicita el código y se introduce en WhatsApp → Dispositivos vinculados → Vincular dispositivo → Vincular con número de teléfono. Los nombres y la disponibilidad de esa opción dependen de la versión de WhatsApp; si no aparece, se usa otra pantalla para mostrar el QR. El código se solicita después de que el socket esté listo, se limita por usuario y no se registra ni almacena en la BD. La sesión vinculada sigue siendo individual y se conserva en el volumen. La vinculación real requiere que el titular la complete en su teléfono; no se prueba enviando mensajes automáticos a terceros.

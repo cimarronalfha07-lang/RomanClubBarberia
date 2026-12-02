@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { MessageCircle, CheckCircle2, RefreshCw, QrCode } from 'lucide-react';
 import { whatsappApi } from '../../services';
+import {api} from '../../services/api';
 import { getApiError } from '../../services/api';
 import { useToast } from '../../components/Toast';
-import { Button, Card, LoadingSpinner } from '../../components/ui';
+import { Button, Card, Input, LoadingSpinner } from '../../components/ui';
 
 export default function WhatsappPage() {
+  const [telefono,setTelefono]=useState(''),[codigo,setCodigo]=useState(''),[generando,setGenerando]=useState(false),[errorCodigo,setErrorCodigo]=useState('');
   const toast = useToast();
   const [estado, setEstado] = useState<Awaited<
     ReturnType<typeof whatsappApi.estado>
@@ -13,6 +15,8 @@ export default function WhatsappPage() {
   const [loading, setLoading] = useState(true);
   const [reconectando, setReconectando] = useState(false);
   const timer = useRef<number | null>(null);
+  useEffect(()=>{if(estado?.conectado)setCodigo('');},[estado?.conectado]);
+  useEffect(()=>{if(!codigo)return;const t=setTimeout(()=>setCodigo(''),180000);return()=>clearTimeout(t);},[codigo]);
 
   const cargar = async () => {
     try {
@@ -62,6 +66,7 @@ export default function WhatsappPage() {
       </div>
 
       <div className="grid gap-4 xl:grid-cols-2">
+        {!estado?.conectado&&<Card className="space-y-4"><h2 className="font-display text-lg font-semibold text-white">¿Estás usando este mismo celular?</h2><p className="text-sm text-gray-400">Vincula con un código, sin escanear la pantalla. Funciona también desde iPhone.</p><Input label="Tu número de WhatsApp con código de país" type="tel" autoComplete="tel" placeholder="+57 300 123 4567" value={telefono} onChange={e=>{setTelefono(e.target.value);setCodigo('');}}/><Button loading={generando} disabled={!telefono.trim()} onClick={async()=>{setGenerando(true);setErrorCodigo('');setCodigo('');try{const r=await api.post('/whatsapp/codigo',{telefono});setCodigo(r.data.codigo);}catch(e){setErrorCodigo(getApiError(e));}finally{setGenerando(false);}}}>Obtener código de vinculación</Button>{errorCodigo&&<p role="alert" className="text-sm text-red-300">{errorCodigo}</p>}{codigo&&<div className="space-y-2 rounded-xl border border-gold/30 p-3"><p className="break-all text-center font-mono text-2xl font-bold tracking-wider text-gold">{codigo}</p><p className="text-xs text-gray-400">No compartas este código. Úsalo ahora; si vence, solicita otro.</p></div>}<ol className="list-inside list-decimal space-y-2 text-sm text-gray-300"><li>Solicita el código y cópialo o anótalo.</li><li>Abre WhatsApp → Configuración → Dispositivos vinculados → Vincular dispositivo.</li><li>Elige Vincular con número de teléfono e introduce el código. El nombre de la opción puede variar según la versión.</li><li>Vuelve aquí para comprobar que diga WhatsApp conectado.</li></ol><p className="text-xs text-gray-500">Si tu versión no muestra esa opción, abre esta página en otra pantalla y escanea el QR con tu teléfono.</p></Card>}
         {/* Estado / QR */}
         <Card className="flex flex-col items-center justify-center text-center">
           {estado?.conectado ? (

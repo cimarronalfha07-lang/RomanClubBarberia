@@ -1,5 +1,12 @@
 import { pool } from '../config/db.js';
-import { asyncHandler } from '../utils/ApiError.js';
+import { ApiError,asyncHandler } from '../utils/ApiError.js';
+
+export const actualizarLogo=asyncHandler(async(req,res)=>{
+  if(!req.file)throw new ApiError(400,'Selecciona una imagen para el logo.');
+  const url='/uploads/site/'+req.file.filename;
+  await pool.query("INSERT INTO configuracion_sitio(clave,valor) VALUES ('logo_url',?) ON DUPLICATE KEY UPDATE valor=VALUES(valor)",[url]);
+  res.json({ok:true,logo_url:url});
+});
 
 // Convierte filas clave/valor a un objeto { clave: valor }
 function rowsToObject(rows) {

@@ -13,6 +13,7 @@ import makeWASocket, {
 } from '@whiskeysockets/baileys';
 import pino from 'pino';
 import QRCode from 'qrcode';
+import {ApiError} from '../utils/ApiError.js';
 import { pool } from '../config/db.js';
 import { fechaUtcSql } from './recordatorios.service.js';
 
@@ -96,6 +97,30 @@ export function iniciarWhatsapp(id) {
     s.error = 'No se pudo conectar. Intenta nuevamente.';
     console.error(`WhatsApp usuario ${s.id}:`, e.message);
   });
+}
+export async function solicitarCodigoVinculacion(id,telefono){
+  if(typeof telefono!=='string'||!/^[+\d\s()-]{10,25}$/.test(telefono))throw new ApiError(400,'Escribe tu número con código de país, por ejemplo +57 seguido de los 10 dígitos.');
+  const numero=normalizarTelefono(telefono);
+  if(!numero||numero.length>15)throw new ApiError(400,'Revisa el número y su código de país.');
+  const s=sesion(id);
+  if(s.conectado||s.sock?.authState?.creds?.registered)throw new ApiError(409,'Tu cuenta ya está vinculada. Usa Vincular otro número para cambiarla.');
+  if(s.pairingBusy||Date.now()-(s.ultimoCodigo||0)<60000)throw new ApiError(429,'Espera un minuto antes de solicitar otro código.');
+  s.pairingBusy=true;
+  try{
+    iniciarWhatsapp(id);
+    const generacion=s.generation,limite=Date.now()+25000;
+    while(!s.sock||!s.qr){
+      if(s.generation!==generacion||s.error||s.conectado||Date.now()>limite)throw new ApiError(503,'WhatsApp todavía no está listo. Espera unos segundos e inténtalo de nuevo.');
+      await sleep(250);
+    }
+    s.ultimoCodigo=Date.now();
+    const socket=s.sock;
+    let codigo;
+    try{codigo=await socket.requestPairingCode(numero);}catch{throw new ApiError(503,'No se pudo generar el código de WhatsApp. Espera un minuto y vuelve a intentarlo.');}
+    if(s.sock!==socket||s.generation!==generacion)throw new ApiError(409,'La conexión cambió. Solicita un código nuevo.');
+    if(typeof codigo!=='string'||!/^[A-Z0-9]{8}$/i.test(codigo))throw new ApiError(503,'WhatsApp devolvió un código no válido. Vuelve a intentarlo más tarde.');
+    return codigo.match(/.{1,4}/g).join('-');
+  }finally{s.pairingBusy=false;}
 }
 // Baileys asks for the original payload when a recipient cannot decrypt a message.
 // Store only messages sent by this application, isolated by sender account.

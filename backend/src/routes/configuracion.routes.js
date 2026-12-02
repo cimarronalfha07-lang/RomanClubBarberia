@@ -8,6 +8,7 @@ const router = Router();
 const upload = uploadImage('site');
 
 router.get('/public', ctrl.obtenerPublic);
+router.put('/logo',authRequired,adminOnly,upload.single('logo_file'),ctrl.actualizarLogo);
 router.get('/', authRequired, adminOnly, ctrl.listar);
 router.put('/', authRequired, adminOnly, upload.single('hero_imagen_file'), ctrl.actualizar);
 

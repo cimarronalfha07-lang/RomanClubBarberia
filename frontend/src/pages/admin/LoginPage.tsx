@@ -1,3 +1,4 @@
+import {useLogo} from '../../services/MarcaContext';
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, getApiError } from "../../services/api";
@@ -8,6 +9,7 @@ type Paso = "login" | "acceso" | "recuperar" | "codigo" | "nueva";
 const regla =
   "Entre 8 y 64 caracteres, con mayúscula, minúscula, número y símbolo; sin espacios.";
 export default function LoginPage() {
+  const logo=useLogo();
   const navigate = useNavigate();
   const { login, user, loading: authLoading } = useAuth();
   useEffect(() => {
@@ -129,7 +131,7 @@ export default function LoginPage() {
       <div className="relative w-full max-w-md py-5">
         <div className="mb-6 text-center">
           <img
-            src="/img/logo.webp"
+            src={logo}
             alt="Roman Club"
             width="96"
             height="96"
