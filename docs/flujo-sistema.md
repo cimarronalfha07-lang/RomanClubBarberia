@@ -67,7 +67,7 @@ Se mantiene fuera de la interfaz el cierre manual de efectivo que se había desc
 
 En Usuario, los administradores pueden subir el logo del negocio. El servidor valida y convierte la imagen a WebP, guarda el archivo en el volumen de imágenes y su ruta en `configuracion_sitio.logo_url`. El logo se comparte entre inicio, navegación, reserva, login y panel; el cambio no modifica las fotos personales. Los empleados no pueden cambiar la marca.
 
-La lista pública de precios se divide en Barbería y Manicurismo, con cuatro servicios por página, botones de navegación y deslizamiento lateral en celular. Ubicación y horarios muestra los días, horario y teléfono configurados por cada profesional en su perfil. Si falta la dirección del negocio, se indica consultar con el profesional y no se carga un mapa de ejemplo.
+La lista pública de precios se divide en Barbería y Manicurismo, con ocho servicios por página, botones de navegación y deslizamiento lateral en celular. Ubicación y horarios muestra los días, horario y teléfono configurados por cada profesional en su perfil. Si falta la dirección del negocio, se indica consultar con el profesional y no se carga un mapa de ejemplo.
 
 Administradores y empleados pueden crear, editar y eliminar fichas del directorio compartido de clientes. El historial de citas mostrado sigue limitado al profesional autenticado. La confirmación de eliminación avisa que las citas quedarán sin vincular; los registros de las citas conservan sus datos y las finanzas no se recalculan.
 

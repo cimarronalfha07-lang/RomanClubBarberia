@@ -25,7 +25,7 @@ export default function Hero({ config }: { config: ConfigSitio }) {
           </h1>
           <p className="mt-6 max-w-lg text-base text-gray-300 sm:text-lg">
             {config.hero_subtitulo ||
-              'Barbería premium en Villavicencio. Reserva tu cita y vive la experiencia Roman Club.'}
+              'Roman Club Barbería en Villavicencio: cortes de cabello, arreglo de barba y manicurismo. Consulta nuestros precios y reserva con tu profesional.'}
           </p>
           <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:gap-4">
             <Link to="/reservar" className="btn-gold text-base">{config.cta_principal || 'Reservar cita'}</Link>
@@ -43,7 +43,7 @@ export default function Hero({ config }: { config: ConfigSitio }) {
         <div className="hidden justify-center lg:flex">
           <div className="relative">
             <div className="absolute -inset-6 rounded-full bg-gold/20 blur-3xl" />
-            <img src={logo} width="320" height="320" decoding="async" alt="Logo" className="relative h-80 w-80 rounded-full object-cover shadow-gold ring-2 ring-gold/30" />
+            <img src={logo} width="320" height="320" decoding="async" alt="Roman Club Barbería" className="relative h-80 w-80 rounded-full object-cover shadow-gold ring-2 ring-gold/30" />
           </div>
         </div>
       </div>

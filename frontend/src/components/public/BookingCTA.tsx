@@ -22,8 +22,8 @@ export default function BookingCTA({ servicios, config }: { servicios: Servicio[
   const [pagina,setPagina]=useState(0);
   const inicio=useRef<{x:number;y:number}|null>(null);
   const filtrados = servicios.filter((s) => s.categoria === tab);
-  const paginas=Math.max(1,Math.ceil(filtrados.length/4)),actual=Math.min(pagina,paginas-1);
-  const visibles=filtrados.slice(actual*4,actual*4+4);
+  const paginas=Math.max(1,Math.ceil(filtrados.length/8)),actual=Math.min(pagina,paginas-1);
+  const visibles=filtrados.slice(actual*8,actual*8+8);
 
   return (
     <section id="citas" className="border-y border-white/5 bg-ink-900/50 py-10 sm:py-14 lg:py-16">
@@ -36,7 +36,7 @@ export default function BookingCTA({ servicios, config }: { servicios: Servicio[
 
         <div className="mt-7 grid gap-5 sm:mt-10 sm:gap-8 lg:grid-cols-5">
           {/* Lista de precios */}
-          <div className="lg:col-span-3">
+          <div className="flex flex-col lg:col-span-3">
             <div className="mb-5 flex flex-wrap gap-2">
               {tabs.map((t) => (
                 <button key={t.key} aria-pressed={tab===t.key} onClick={() => {setTab(t.key);setPagina(0);}}
@@ -47,7 +47,7 @@ export default function BookingCTA({ servicios, config }: { servicios: Servicio[
                 </button>
               ))}
             </div>
-            <div className="grid touch-pan-y gap-2.5 sm:grid-cols-2" aria-live="polite" onTouchStart={e=>{inicio.current={x:e.touches[0].clientX,y:e.touches[0].clientY};}} onTouchEnd={e=>{const p=inicio.current;inicio.current=null;if(!p)return;const dx=e.changedTouches[0].clientX-p.x,dy=e.changedTouches[0].clientY-p.y;if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy))setPagina(Math.max(0,Math.min(paginas-1,actual+(dx<0?1:-1))));}}>
+            <div className="grid touch-pan-y gap-2.5 sm:grid-cols-2 lg:flex-1 lg:auto-rows-fr" aria-live="polite" onTouchStart={e=>{inicio.current={x:e.touches[0].clientX,y:e.touches[0].clientY};}} onTouchEnd={e=>{const p=inicio.current;inicio.current=null;if(!p)return;const dx=e.changedTouches[0].clientX-p.x,dy=e.changedTouches[0].clientY-p.y;if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy))setPagina(Math.max(0,Math.min(paginas-1,actual+(dx<0?1:-1))));}}>
               {visibles.map((s) => (
                 <div key={s.id_servicio} className="flex items-center justify-between gap-3 rounded-xl border border-white/5 bg-ink-100/60 px-4 py-3 transition hover:border-gold/30">
                   <div className="min-w-0">
@@ -64,7 +64,7 @@ export default function BookingCTA({ servicios, config }: { servicios: Servicio[
 
           {/* CTA de reserva */}
           <div className="lg:col-span-2">
-            <div className="card-dark relative overflow-hidden p-4 sm:p-7">
+            <div className="card-dark relative h-full overflow-hidden p-4 sm:p-7">
               <div className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-gold/10 blur-3xl" />
               <h3 className="font-display text-2xl font-bold text-white">¿List@ para tu cambio de look?</h3>
               <p className="mt-2 text-sm text-gray-400">Agenda en 4 pasos. No necesitas crear cuenta.</p>
