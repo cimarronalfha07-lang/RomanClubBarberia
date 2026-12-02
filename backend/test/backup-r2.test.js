@@ -8,6 +8,8 @@ import {getKey,encrypt,decrypt} from '../scripts/backup-lib.mjs';
 import {mkdtemp,writeFile,readFile,rm} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import {codigoRespaldo,diagnosticoRespaldo} from '../src/utils/diagnostico-respaldo.js';
+import {spawnSync} from 'node:child_process';
 
 test('R2 restringe endpoint y exige clave de recuperación antes de transmitir datos',()=>{
  const env={BACKUP_R2_ENDPOINT:'https://'+'a'.repeat(32)+'.r2.cloudflarestorage.com',BACKUP_R2_BUCKET:'romanclub-respaldos',BACKUP_R2_ACCESS_KEY_ID:'test-id',BACKUP_R2_SECRET_ACCESS_KEY:'test-secret',BACKUP_ENCRYPTION_KEY:'b'.repeat(64)};
@@ -42,4 +44,18 @@ test('Clave externa permite recuperar bytes y rechaza otra clave',async()=>{
   if(path.dirname(dir)!==os.tmpdir()||!path.basename(dir).startsWith('roman-backup-test-'))throw new Error('Ruta temporal inválida.');
   await rm(dir,{recursive:true,force:true});
  }
+});
+test('Diagnóstico clasifica permisos sin imprimir secretos ni errores sin filtrar',()=>{
+ const secret='CLAVE_PRIVADA_DE_PRUEBA';
+ assert.equal(codigoRespaldo({name:'AccessDenied',message:secret}),'AccessDenied');
+ const text=diagnosticoRespaldo('subida y verificación R2',{name:'AccessDenied',message:secret});
+ assert.match(text,/Object Read & Write/);assert.equal(text.includes(secret),false);
+ assert.equal(diagnosticoRespaldo(secret,{code:secret,message:secret}).includes(secret),false);
+ assert.match(diagnosticoRespaldo('exportación MySQL',{code:'MYSQL_2026'}),/SSL/);
+});
+test('Proceso de respaldo informa configuración inválida sin conectar a MySQL ni revelar valores',()=>{
+ const script=new URL('../scripts/backup-r2.mjs',import.meta.url);
+ const result=spawnSync(process.execPath,[script.pathname.replace(/^\/([A-Z]:)/i,'$1')],{env:{...process.env,BACKUP_R2_ENDPOINT:'https://invalid.example/secret'},encoding:'utf8',timeout:10000,windowsHide:true});
+ assert.equal(result.status,1);const detail=JSON.parse(result.stderr.trim());
+ assert.equal(detail.stage,'configuración');assert.equal(detail.code,'R2_ENDPOINT');assert.equal(result.stderr.includes('invalid.example'),false);
 });

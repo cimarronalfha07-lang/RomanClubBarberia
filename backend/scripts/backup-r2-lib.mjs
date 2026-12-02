@@ -7,9 +7,9 @@ import {sha} from './backup-lib.mjs';
 
 export function configuracionR2(env=process.env){
  const {BACKUP_R2_ENDPOINT:endpoint,BACKUP_R2_BUCKET:bucket,BACKUP_R2_ACCESS_KEY_ID:accessKeyId,BACKUP_R2_SECRET_ACCESS_KEY:secretAccessKey,BACKUP_ENCRYPTION_KEY:key}=env;
- if(!/^https:\/\/[a-f0-9]{32}(?:\.(?:eu|fedramp))?\.r2\.cloudflarestorage\.com\/?$/.test(endpoint||''))throw new Error('Revisa BACKUP_R2_ENDPOINT: usa el endpoint S3 de tu cuenta R2.');
- if(!/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(bucket||'')||!accessKeyId||!secretAccessKey)throw new Error('Completa las variables BACKUP_R2 del bucket privado.');
- if(!/^[a-fA-F0-9]{64}$/.test(key||''))throw new Error('Configura BACKUP_ENCRYPTION_KEY y guarda una copia privada fuera de Railway.');
+ if(!/^https:\/\/[a-f0-9]{32}(?:\.(?:eu|fedramp))?\.r2\.cloudflarestorage\.com\/?$/.test(endpoint||''))throw Object.assign(new Error('Revisa BACKUP_R2_ENDPOINT: usa el endpoint S3 de tu cuenta R2.'),{code:'R2_ENDPOINT'});
+ if(!/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(bucket||'')||!accessKeyId||!secretAccessKey)throw Object.assign(new Error('Completa las variables BACKUP_R2 del bucket privado.'),{code:'R2_CREDENTIALS'});
+ if(!/^[a-fA-F0-9]{64}$/.test(key||''))throw Object.assign(new Error('Configura BACKUP_ENCRYPTION_KEY y guarda una copia privada fuera de Railway.'),{code:'BACKUP_KEY'});
  return {bucket,client:{region:'auto',endpoint,credentials:{accessKeyId,secretAccessKey},maxAttempts:3,requestChecksumCalculation:'WHEN_REQUIRED',responseChecksumValidation:'WHEN_REQUIRED'}};
 }
 
