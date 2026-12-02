@@ -321,10 +321,10 @@ export const listar = asyncHandler(async (req, res) => {
   let empleado = req.user.id;
   if (req.query.id_empleado !== undefined) {
     if (typeof req.query.id_empleado !== "string" || !/^\d+$/.test(req.query.id_empleado))
-      throw new ApiError(400, "Selecciona un empleado válido.");
+      throw new ApiError(400, "Selecciona un profesional válido.");
     const solicitado = Number(req.query.id_empleado);
     if (!Number.isSafeInteger(solicitado) || solicitado < 1)
-      throw new ApiError(400, "Selecciona un empleado válido.");
+      throw new ApiError(400, "Selecciona un profesional válido.");
     if (solicitado !== req.user.id) {
       if (req.user.rol !== "ADMIN")
         throw new ApiError(403, "Solo puedes consultar tus propias citas.");
@@ -332,7 +332,7 @@ export const listar = asyncHandler(async (req, res) => {
         "SELECT id_usuario FROM usuarios WHERE id_usuario=? AND rol='EMPLEADO'",
         [solicitado],
       );
-      if (!usuario) throw new ApiError(404, "Empleado no encontrado.");
+      if (!usuario) throw new ApiError(404, "Profesional no encontrado.");
       empleado = solicitado;
     }
   }

@@ -231,7 +231,7 @@ export async function asegurarComisionConfigurada(conn, usuario) {
     LEFT JOIN negocio_comisiones c ON c.id_usuario=u.id_usuario WHERE u.id_usuario=?`, [usuario]);
   if (!u || u.estado !== 'ACTIVO') throw new ApiError(400, 'Elige un profesional disponible.');
   if (u.rol === 'EMPLEADO' && u.porcentaje == null)
-    throw new ApiError(400, 'El dueño debe configurar la comisión del empleado en Empleados → Ver perfil → Comisión antes de agendar o cobrar servicios.');
+    throw new ApiError(400, 'El dueño debe configurar la comisión del profesional en Equipo → Ver perfil → Comisión antes de agendar o cobrar servicios.');
 }
 
 export async function guardarComision(conn, idCita, usuario) {
@@ -243,7 +243,7 @@ export async function guardarComision(conn, idCita, usuario) {
     const area=['BARBERIA','MANICURISMO'].includes(linea.categoria)?linea.categoria:linea.especialidad==='BARBERO'?'BARBERIA':linea.especialidad==='MANICURISTA'?'MANICURISMO':null;
     if(!area)throw new ApiError(400,'El servicio debe pertenecer a barbería o manicurismo para registrar su reparto.');
     const dueno=autor?.rol==='ADMIN'?usuario:titulares[area]?.id_propietario;
-    if(!dueno)throw new ApiError(400,'Configura el propietario del área en Empleados → Propietarios antes de cobrar.');
+    if(!dueno)throw new ApiError(400,'Configura el propietario del área en Equipo → Propietarios antes de cobrar.');
     await conn.query('UPDATE servicios_realizados SET area_financiera=?,id_propietario=?,es_servicio_propietario=?,titulares_cobro=? WHERE id_servicio_realizado=?',
       [area,dueno,autor?.rol==='ADMIN'?1:0,JSON.stringify(titulares),linea.id_servicio_realizado]);
   }
@@ -264,7 +264,7 @@ export async function guardarComision(conn, idCita, usuario) {
     [usuario],
   );
   if (config?.porcentaje == null)
-    throw new ApiError(400, 'El administrador debe configurar primero el porcentaje de este empleado en Empleados → Ver perfil → Comisión.');
+    throw new ApiError(400, 'El administrador debe configurar primero el porcentaje de este profesional en Equipo → Ver perfil → Comisión.');
   await conn.query(
     'UPDATE servicios_realizados SET comision=ROUND(precio_cobrado * ? / 100,2),comision_porcentaje=? WHERE id_cita=?',
     [config?.porcentaje ?? null, config?.porcentaje ?? null, idCita],

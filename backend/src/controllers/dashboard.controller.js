@@ -14,7 +14,7 @@ export const resumen = asyncHandler(async (req, res) => {
     if (!Number.isSafeInteger(id) || id < 1) throw new ApiError(400, 'Selecciona un profesional válido.');
     if (id !== req.user.id) {
       const [[empleado]] = await pool.query("SELECT id_usuario FROM usuarios WHERE id_usuario=? AND rol='EMPLEADO'", [id]);
-      if (!empleado) throw new ApiError(404, 'Empleado no encontrado.');
+      if (!empleado) throw new ApiError(404, 'Profesional no encontrado.');
     }
     idEmp = id;
   }

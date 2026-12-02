@@ -174,7 +174,7 @@ export default function EmployeesPage() {
             Tu equipo
           </p>
           <h1 className="font-display text-2xl font-bold text-white">
-            Empleados
+            Equipo
           </h1>
           <p className="mt-1 max-w-xl text-sm text-gray-400">
             Consulta sus perfiles, horarios y configura su comisión.
@@ -258,8 +258,8 @@ export default function EmployeesPage() {
                     variant="ghost"
                     aria-label={
                       u.estado === "ACTIVO"
-                        ? "Inactivar empleado"
-                        : "Activar empleado"
+                        ? "Inactivar profesional"
+                        : "Activar profesional"
                     }
                     title={u.estado === "ACTIVO" ? "Inactivar" : "Activar"}
                     onClick={() => toggleEstado(u)}
@@ -272,7 +272,7 @@ export default function EmployeesPage() {
                   </Button>
                   <Button
                     variant="danger"
-                    aria-label="Eliminar empleado"
+                    aria-label="Eliminar profesional"
                     onClick={() => setDel(u)}
                   >
                     <Trash2 size={16} />
@@ -296,7 +296,7 @@ export default function EmployeesPage() {
         <Modal
           open
           size="lg"
-          title="Perfil del empleado"
+          title="Perfil del profesional"
           onClose={() => setDetalle(null)}
         >
           <div className="space-y-5">
@@ -314,7 +314,7 @@ export default function EmployeesPage() {
                     <Badge>{detalle.estado || "ACTIVO"}</Badge>
                     <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-2.5 py-1 text-xs text-gray-400">
                       <UserRound size={12} />
-                      {detalle.rol === "ADMIN" ? "Administrador" : "Empleado"}
+                      {detalle.rol === "ADMIN" ? "Administrador" : "Profesional"}
                     </span>
                   </div>
                 </div>
@@ -421,7 +421,7 @@ export default function EmployeesPage() {
                   value={nuevoRol}
                   onChange={(e) => setNuevoRol(e.target.value)}
                 >
-                  <option value="EMPLEADO">Empleado</option>
+                  <option value="EMPLEADO">Profesional</option>
                   <option value="ADMIN">Administrador</option>
                 </Select>
                 <Button
@@ -443,7 +443,7 @@ export default function EmployeesPage() {
         onConfirm={async () => {
           try {
             await usuariosApi.eliminar(del!.id_usuario);
-            toast.success("Empleado eliminado");
+            toast.success("Profesional eliminado");
             setDel(null);
             cargar();
           } catch (e) {
@@ -468,7 +468,7 @@ function ComisionEmpleado({id}: {id: number}) {
   useLiveQuery(['finanzas','usuarios'], () => finanzasApi.obtenerComision(id), d => {setData(d);setError('');}, {key:String(id), enabled:!loading});
   return <section className="space-y-3">
     <h3 className="font-display text-lg font-semibold text-white">Comisión</h3>
-    <p className="text-xs text-gray-400">Configura qué porcentaje de sus servicios recibe el dueño. El resto corresponde al empleado. Los cobros anteriores conservan su reparto. Sin este porcentaje, el empleado no puede agendar ni recibir reservas.</p>
+    <p className="text-xs text-gray-400">Configura qué porcentaje de sus servicios recibe el dueño. El resto corresponde al profesional. Los cobros anteriores conservan su reparto. Sin este porcentaje, el profesional no puede agendar ni recibir reservas.</p>
     {loading ? <LoadingSpinner /> : error ? <div><p role="alert" className="text-sm text-red-300">{error}</p><Button variant="ghost" onClick={cargar}>Reintentar</Button></div> : data && <Comision usuario={data} onSaved={cargar} />}
   </section>;
 }
@@ -542,7 +542,7 @@ function EmployeeModal({
           value={f.rol}
           onChange={(e) => setF((p) => ({ ...p, rol: e.target.value }))}
         >
-          <option value="EMPLEADO">Empleado</option>
+          <option value="EMPLEADO">Profesional</option>
           <option value="ADMIN">Administrador</option>
         </Select>
         <div className="form-actions">

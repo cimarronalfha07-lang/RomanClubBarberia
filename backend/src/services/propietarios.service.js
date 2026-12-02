@@ -24,7 +24,7 @@ export function repartoVacio(titulares){
   }]));
 }
 function exigir(reparto,area){
-  if(!reparto[area]?.id_propietario)throw new ApiError(400,`Configura el propietario de ${area==='BARBERIA'?'barbería':'manicurismo'} en Empleados → Propietarios antes de registrar dinero de esa área.`);
+  if(!reparto[area]?.id_propietario)throw new ApiError(400,`Configura el propietario de ${area==='BARBERIA'?'barbería':'manicurismo'} en Equipo → Propietarios antes de registrar dinero de esa área.`);
 }
 function distribuir(reparto,area,campo,valor){
   if(area==='COMPARTIDO'){

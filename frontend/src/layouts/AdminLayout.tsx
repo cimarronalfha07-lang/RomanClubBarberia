@@ -41,7 +41,7 @@ const menu: MenuItem[] = [
   },
   {
     to: '/admin/empleados',
-    label: 'Empleados',
+    label: 'Equipo',
     icon: UserCog,
     adminOnly: true,
   },
@@ -150,7 +150,7 @@ export default function AdminLayout() {
                 {user?.nombre}
               </p>
               <p className="text-[11px] uppercase tracking-wide text-gold">
-                {user?.rol}
+                {user?.rol === 'ADMIN' ? 'Administrador' : 'Profesional'}
               </p>
             </div>
           </div>

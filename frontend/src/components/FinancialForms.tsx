@@ -76,7 +76,7 @@ export function Comision({
           Guardar
         </Button>
       </div>
-      {valor !== '' && Number.isFinite(Number(valor)) && Number(valor) >= 0 && Number(valor) <= 100 && <p className="text-xs text-gray-400">Dueño: {Number(valor)} % · Empleado: {Math.round((100 - Number(valor)) * 100) / 100} %. Por cada $100.000 cobrados: {formatCOP(Number(valor) * 1000)} para el dueño y {formatCOP((100 - Number(valor)) * 1000)} para el empleado.</p>}
+      {valor !== '' && Number.isFinite(Number(valor)) && Number(valor) >= 0 && Number(valor) <= 100 && <p className="text-xs text-gray-400">Dueño: {Number(valor)} % · Profesional: {Math.round((100 - Number(valor)) * 100) / 100} %. Por cada $100.000 cobrados: {formatCOP(Number(valor) * 1000)} para el dueño y {formatCOP((100 - Number(valor)) * 1000)} para el profesional.</p>}
     </div>
   );
 }

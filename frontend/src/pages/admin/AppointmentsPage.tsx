@@ -283,10 +283,10 @@ function AgendaCitas() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-bold text-white">
-            {empleado ? `Citas de ${empleados.find((u) => String(u.id_usuario) === empleado)?.nombre || 'empleado'}` : 'Mis citas'}
+            {empleado ? `Citas de ${empleados.find((u) => String(u.id_usuario) === empleado)?.nombre || 'profesional'}` : 'Mis citas'}
           </h1>
           <p className="text-sm text-gray-400">
-            {empleado ? 'Consulta la agenda y el estado de las citas de este empleado.' : 'Tus citas, servicios y horarios en un solo lugar.'}
+            {empleado ? 'Consulta la agenda y el estado de las citas de este profesional.' : 'Tus citas, servicios y horarios en un solo lugar.'}
           </p>
         </div>
         <Button

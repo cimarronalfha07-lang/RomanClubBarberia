@@ -90,7 +90,7 @@ export default function DashboardPage() {
 
       <PanelFinanciero />
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <h2 className="font-display text-xl font-bold text-white">{empleado ? `Actividad de ${nombre || 'empleado'}` : 'Mi actividad'}</h2>
+        <h2 className="font-display text-xl font-bold text-white">{empleado ? `Actividad de ${nombre || 'profesional'}` : 'Mi actividad'}</h2>
         <div className={`grid w-full min-w-0 max-w-full items-end gap-3 ${user?.rol === 'ADMIN' ? 'sm:w-[31rem] sm:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]' : 'sm:w-72'}`}>
           {user?.rol === 'ADMIN' && <Select label="Profesional" value={empleado} onChange={e => setEmpleado(e.target.value)}><option value="">Mis servicios</option>{equipo.map(u => <option key={u.id_usuario} value={u.id_usuario}>{u.nombre}</option>)}</Select>}
           <MonthFilter value={mes} onChange={setMes} fullWidth />

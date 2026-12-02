@@ -45,7 +45,7 @@ export const registrar=asyncHandler(async(req,res)=>{
     if(tipo!=='RETIRO'){
       if(tipo==='ANTICIPO'){
         const [[perfil]]=await c.query('SELECT especialidad FROM empleados_perfiles WHERE id_usuario=?',[id]);
-        if((area==='BARBERIA'?'BARBERO':'MANICURISTA')!==perfil?.especialidad)throw new ApiError(400,'El anticipo debe pertenecer al área donde trabaja el empleado.');
+        if((area==='BARBERIA'?'BARBERO':'MANICURISTA')!==perfil?.especialidad)throw new ApiError(400,'El anticipo debe pertenecer al área donde trabaja el profesional.');
       }
       const [[g]]=await c.query('SELECT COALESCE(SUM(comision),0) valor FROM servicios_realizados WHERE id_empleado=? AND area_financiera=?',[id,area]);
       const [[p]]=await c.query("SELECT COALESCE(SUM(valor),0) valor FROM negocio_entregas WHERE id_persona=? AND area=? AND tipo<>'RETIRO' AND anulada=0",[id,area]);

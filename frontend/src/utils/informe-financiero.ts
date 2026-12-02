@@ -14,18 +14,18 @@ export function informeFinanciero(data:DocumentoFinanciero,config:ConfigSitio,ti
   const r=data.resultado,d:DocumentoRecibo={negocio:config.nombre_negocio || 'Roman Club Barbería',titulo:'Resumen financiero',
     datos:[titulo,`${formatFecha(data.filtros.desde)} — ${formatFecha(data.filtros.hasta)}`,...[config.direccion,config.telefono].filter((v):v is string=>!!v)],
     secciones:[],notas:['Valores en pesos colombianos. Fechas y cortes en horario de Colombia.','Solo los servicios cobrados generan ingreso. Las reservas pendientes no se suman.']};
-  d.secciones.push({titulo:'Servicios y reparto',columnas:['Concepto','Valor'],filas:[['Servicios cobrados',formatCOP(r.servicios)],['Parte de empleados',formatCOP(r.paraEmpleados)],['Parte de propietarios',formatCOP(r.paraPropietarios)]]});
+  d.secciones.push({titulo:'Servicios y reparto',columnas:['Concepto','Valor'],filas:[['Servicios cobrados',formatCOP(r.servicios)],['Parte de profesionales',formatCOP(r.paraEmpleados)],['Parte de propietarios',formatCOP(r.paraPropietarios)]]});
   if(!empleado){
     d.secciones.push({titulo:'Resultado del periodo',columnas:['Concepto','Valor'],filas:[
-      ['Servicios propios de propietarios',formatCOP(r.serviciosPropios)],['Comisiones de empleados para propietarios',formatCOP(r.comisionesRecibidas)],
+      ['Servicios propios de propietarios',formatCOP(r.serviciosPropios)],['Comisiones de profesionales para propietarios',formatCOP(r.comisionesRecibidas)],
       ['Venta de productos',formatCOP(r.productos)],['Ingresos que corresponden a propietarios',formatCOP(r.ingresos)],
       ['Costo de productos vendidos',formatCOP(r.costoProductos)],['Productos usados en el local',formatCOP(r.costoUso)],['Ajustes de inventario',formatCOP(r.ajustes)],
       ['Gastos variables',formatCOP(r.gastosVariables)],['Gastos fijos del periodo',formatCOP(r.gastosFijos)],['Resultado',formatCOP(r.resultado)],
     ]});
-    d.secciones.push({titulo:'Cobros y pagos registrados',columnas:['Concepto','Valor'],filas:[['Cobros de clientes',formatCOP(r.cobrosClientes)],['Parte que corresponde a empleados',formatCOP(r.paraEmpleados)],['Cobros que corresponden a propietarios',formatCOP(r.ingresos)],['Compras pagadas',formatCOP(r.pagosCompras)],['Gastos pagados',formatCOP(r.pagosGastos)],['Neto registrado de propietarios',formatCOP(r.netoRegistrado)],['Pagos y anticipos entregados a empleados',formatCOP(r.entregasEmpleados)],['Retiros personales',formatCOP(r.retiros)],['Entradas menos salidas registradas',formatCOP(r.flujoRegistrado)],['Por pagar hoy y vencido (saldo actual)',formatCOP(r.porPagar)]]});
+    d.secciones.push({titulo:'Cobros y pagos registrados',columnas:['Concepto','Valor'],filas:[['Cobros de clientes',formatCOP(r.cobrosClientes)],['Parte que corresponde a profesionales',formatCOP(r.paraEmpleados)],['Cobros que corresponden a propietarios',formatCOP(r.ingresos)],['Compras pagadas',formatCOP(r.pagosCompras)],['Gastos pagados',formatCOP(r.pagosGastos)],['Neto registrado de propietarios',formatCOP(r.netoRegistrado)],['Pagos y anticipos entregados a profesionales',formatCOP(r.entregasEmpleados)],['Retiros personales',formatCOP(r.retiros)],['Entradas menos salidas registradas',formatCOP(r.flujoRegistrado)],['Por pagar hoy y vencido (saldo actual)',formatCOP(r.porPagar)]]});
     if(['NEGOCIO','BARBERIA','MANICURISMO'].includes(data.filtros.vista))d.secciones.push({titulo:'Por propietario',columnas:['Propietario','Ingresos','Costos y gastos','Resultado'],filas:data.propietarios.map(p=>[p.nombre,formatCOP(p.ingresos),formatCOP(p.costos+p.gastos),formatCOP(p.resultado)])});
   }
-  d.secciones.push({titulo:'Servicios cobrados — detalle completo',columnas:['Fecha','Profesional / servicio / cliente','Área','Cobrado','Empleado','Propietario','Método'],filas:data.servicios.map(s=>[
+  d.secciones.push({titulo:'Servicios cobrados — detalle completo',columnas:['Fecha','Profesional / servicio / cliente','Área','Cobrado','Profesional','Propietario','Método'],filas:data.servicios.map(s=>[
     formatFecha(s.fecha_realizado.slice(0,10)),`${s.profesional || 'Profesional'} · ${s.servicio_nombre || 'Servicio'} · ${s.nombre_cliente || ''}`,
     nombreArea(s.area_financiera),formatCOP(s.precio_cobrado),s.comision==null?'Sin configurar':`${formatCOP(s.comision)} (${s.comision_porcentaje ?? '—'} %)`,
     s.comision==null?'Sin configurar':`${formatCOP(Number(s.precio_cobrado)-Number(s.comision))} · ${s.propietario || 'Sin atribuir'}`,

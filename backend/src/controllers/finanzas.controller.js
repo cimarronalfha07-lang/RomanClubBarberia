@@ -392,14 +392,14 @@ export const desactivarFijo = asyncHandler(async (req, res) => {
 });
 export const obtenerComision = asyncHandler(async (req, res) => {
   if (!/^[1-9]\d*$/.test(req.params.id) || !Number.isSafeInteger(Number(req.params.id)))
-    throw new ApiError(400, 'Selecciona un empleado válido.');
+    throw new ApiError(400, 'Selecciona un profesional válido.');
   const [[u]] = await pool.query(`SELECT u.id_usuario,u.nombre,c.porcentaje,100-c.porcentaje AS porcentaje_dueno,
     (SELECT COALESCE(SUM(comision),0) FROM servicios_realizados WHERE id_empleado=u.id_usuario)-
     (SELECT COALESCE(SUM(valor),0) FROM negocio_entregas WHERE id_persona=u.id_usuario AND tipo<>'RETIRO' AND anulada=0)-
     (SELECT COALESCE(SUM(total),0) FROM negocio_operaciones WHERE beneficiario=u.id_usuario AND clase_gasto='COMISION' AND anulada=0) AS pendiente
     FROM usuarios u LEFT JOIN negocio_comisiones c ON c.id_usuario=u.id_usuario
     WHERE u.id_usuario=? AND u.rol='EMPLEADO'`, [req.params.id]);
-  if (!u) throw new ApiError(404, 'Empleado no encontrado.');
+  if (!u) throw new ApiError(404, 'Profesional no encontrado.');
   res.json({ok:true, data:{...u, porcentaje:u.porcentaje == null ? null : Number(u.porcentaje),
     porcentaje_dueno:u.porcentaje_dueno == null ? null : Number(u.porcentaje_dueno), pendiente:Number(u.pendiente)}});
 });
@@ -521,7 +521,7 @@ export const servicioDirecto = asyncHandler(async (req, res) => {
       [req.user.id],
     );
     if (!usaAlquilerSillas() && req.user.rol !== 'ADMIN' && com?.porcentaje == null)
-      throw new ApiError(400, 'El administrador debe configurar primero el porcentaje de este empleado en Empleados → Ver perfil → Comisión.');
+      throw new ApiError(400, 'El administrador debe configurar primero el porcentaje de este profesional en Equipo → Ver perfil → Comisión.');
     const pago = await resolverMetodo(c, metodo);
     const base = servicios.reduce((n, s) => n + Number(s.precio), 0);
     const titulares=await leerTitulares(c);
@@ -539,7 +539,7 @@ export const servicioDirecto = asyncHandler(async (req, res) => {
       acumulado += parte;
       const porcentaje=com?.porcentaje;
       const area=areaFinanciera(s.categoria,false),dueno=req.user.rol==='ADMIN'?req.user.id:titulares[area]?.id_propietario;
-      if(!dueno)throw new ApiError(400,'Configura el propietario del área en Empleados → Propietarios antes de cobrar.');
+      if(!dueno)throw new ApiError(400,'Configura el propietario del área en Equipo → Propietarios antes de cobrar.');
       await c.query(
         'INSERT INTO servicios_realizados (id_servicio,id_empleado,nombre_cliente,precio_cobrado,metodo_pago,comision,metodo_detalle,comision_porcentaje,area_financiera,id_propietario,es_servicio_propietario,titulares_cobro) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
         [
