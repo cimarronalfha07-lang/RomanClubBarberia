@@ -7,29 +7,29 @@ import Gallery from '../../components/public/Gallery';
 import BookingCTA from '../../components/public/BookingCTA';
 import Location from '../../components/public/Location';
 import Faq from '../../components/public/Faq';
-import { serviciosApi, galeriaApi, usuariosApi } from '../../services';
-import type { ConfigSitio, Servicio, ImagenGaleria, Usuario } from '../../types';
+import { serviciosApi, galeriaApi } from '../../services';
+import type { ConfigSitio, Servicio, ImagenGaleria } from '../../types';
+import {useEquipoPublico} from '../../services/EquipoPublicoContext';
 
 export default function HomePage() {
   const config = useOutletContext<ConfigSitio>();
   const [loading, setLoading] = useState(true);
   const [servicios, setServicios] = useState<Servicio[]>([]);
   const [galeria, setGaleria] = useState<ImagenGaleria[]>([]);
-  const [equipo, setEquipo] = useState<Usuario[]>([]);
+  const equipo=useEquipoPublico();
 
   useEffect(() => {
     let vigente = true;
-    Promise.allSettled([serviciosApi.publicos(), galeriaApi.publicas(), usuariosApi.equipoPublic()]).then(([s,g,e])=>{
+    Promise.allSettled([serviciosApi.publicos(), galeriaApi.publicas()]).then(([s,g])=>{
       if (!vigente) return;
       if (s.status === 'fulfilled') setServicios(s.value);
       if (g.status === 'fulfilled') setGaleria(g.value);
-      if (e.status === 'fulfilled') setEquipo(e.value);
       setLoading(false);
     });
     return () => { vigente = false; };
   }, []);
 
-  useLiveQuery(['servicios','galeria'], () => Promise.all([serviciosApi.publicos(), galeriaApi.publicas(), usuariosApi.equipoPublic()]), ([s,g,e]) => {setServicios(s);setGaleria(g);setEquipo(e);}, {enabled:!loading});
+  useLiveQuery(['servicios','galeria'], () => Promise.all([serviciosApi.publicos(), galeriaApi.publicas()]), ([s,g]) => {setServicios(s);setGaleria(g);}, {enabled:!loading});
 
   return (
     <>

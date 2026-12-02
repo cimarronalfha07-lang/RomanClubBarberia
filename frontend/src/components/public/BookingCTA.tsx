@@ -30,7 +30,7 @@ export default function BookingCTA({ servicios, config }: { servicios: Servicio[
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="text-center">
           <span className="section-eyebrow">Precios & reservas</span>
-          <h2 className="section-title">Reserva tu cita en segundos</h2>
+          <h2 className="section-title">Barbería y manicurismo en Villavicencio</h2>
           <p className="mx-auto mt-3 max-w-2xl text-gray-400">Mira nuestros precios y agenda online viendo los cupos disponibles en tiempo real.</p>
         </div>
 

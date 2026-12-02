@@ -1,12 +1,17 @@
 import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import type { ConfigSitio } from '../../types';
+import {DIRECCION_NEGOCIO} from '../../utils/negocio';
 
 const NEGOCIO = 'Roman Club Barbería';
 
 export default function Faq({ config }: { config: ConfigSitio }) {
   // Preguntas que aportan info nueva (no repiten las secciones) + nombre para SEO
   const faqs = [
+    {
+      q: '¿Dónde queda Roman Club Barbería en Villavicencio?',
+      a: `Estamos en ${config.direccion?.trim()||DIRECCION_NEGOCIO}. En Ubicación y horarios puedes abrir el mapa y consultar los horarios de cada profesional.`,
+    },
     {
       q: `¿Puedo elegir el profesional que me atiende en ${NEGOCIO}?`,
       a: `¡Sí! Al reservar en ${NEGOCIO} eliges al profesional que prefieras según el servicio, y solo verás los horarios en los que está disponible.`,
@@ -24,15 +29,14 @@ export default function Faq({ config }: { config: ConfigSitio }) {
       a: `Puedes reservar el mismo día si hay cupo, pero en ${NEGOCIO} recomendamos agendar con uno o dos días de anticipación, sobre todo en fines de semana, para asegurar tu horario.`,
     },
     {
-      q: `¿En ${NEGOCIO} atienden barbería y uñas en el mismo lugar?`,
+      q: '¿Puedo reservar barbería y manicurismo en Villavicencio?',
       a: `Sí. En ${NEGOCIO} encuentras servicios de barbería (corte, barba, cejas) y de uñas (manicure, semipermanente y diseños), cada uno con su profesional especializado.`,
     },
     {
       q: `¿Qué métodos de pago aceptan?`,
-      a: `${NEGOCIO} acepta efectivo, transferencia, Nequi, Daviplata y tarjeta. Si tienes alguna duda, escríbenos por WhatsApp.`,
+      a: `Puedes pagar en efectivo y consultar con tu profesional los otros métodos habilitados en ${NEGOCIO}. El pago se realiza en el local.`,
     },
   ];
-  void config;
 
   const [abierta, setAbierta] = useState<number | null>(0);
 
