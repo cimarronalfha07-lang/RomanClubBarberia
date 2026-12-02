@@ -6,6 +6,8 @@ import {createReadStream,createWriteStream} from 'node:fs';
 import {pipeline} from 'node:stream/promises';
 import {createHash,randomBytes,randomUUID,createCipheriv,createDecipheriv} from 'node:crypto';
 import {spawn} from 'node:child_process';
+import {Readable} from 'node:stream';
+import {createInterface} from 'node:readline';
 import {codigoExportador} from '../src/utils/diagnostico-respaldo.js';
 export const backend=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 export const base=path.resolve(process.env.BACKUP_DIR||path.join(backend,'.local-backups/backups'));
@@ -44,6 +46,17 @@ export async function clientConfig(dir,{user=process.env.DB_USER,password=proces
 }
 export function dumpBinary(){return process.env.DB_DUMP_BIN||(process.platform==='win32'?'C:/xampp/mysql/bin/mysqldump.exe':'mariadb-dump');}
 export function clientBinary(){return process.env.DB_CLIENT_BIN||(process.platform==='win32'?'C:/xampp/mysql/bin/mysql.exe':'mariadb');}
+// Only used after AES authentication and manifest integrity verification. Older
+// MySQL/MariaDB clients cannot parse mariadb-dump's first-line sandbox directive.
+// Skip that exact client directive; preserve every SQL statement and row.
+export function sqlRestauracion(file){
+ return Readable.from((async function*(){
+  const source=createReadStream(file,{encoding:'utf8'}),lines=createInterface({input:source,crlfDelay:Infinity});
+  let first=true;
+  try{for await(const line of lines){const sandbox=first&&/^\/\*M!999999\\- enable the sandbox mode \*\/\s*$/.test(line);first=false;if(!sandbox)yield line+'\n';}}
+  finally{lines.close();source.destroy();}
+ })());
+}
 export function transporteCliente(bin,env=process.env){
  // MariaDB 11.4 tries TLS certificate verification against MySQL's auto-generated
  // certificate. Only on Railway's authenticated, WireGuard-encrypted private

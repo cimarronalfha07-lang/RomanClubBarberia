@@ -1,9 +1,8 @@
 import mysql from 'mysql2/promise';
 import path from 'node:path';
-import {createReadStream} from 'node:fs';
 import {unlink,writeFile} from 'node:fs/promises';
 import {randomBytes} from 'node:crypto';
-import {base,getKey,workDir,removeWork,decrypt,unpack,clientConfig,clientBinary,run,dumpRows,transporteCliente} from './backup-lib.mjs';
+import {base,getKey,workDir,removeWork,decrypt,unpack,clientConfig,clientBinary,run,dumpRows,transporteCliente,sqlRestauracion} from './backup-lib.mjs';
 let work,admin,temporary;
 try {
  const backup=path.resolve(process.argv[2]||'');if(!process.argv[2])throw new Error('Indica el archivo .rcbackup que quieres comprobar.');
@@ -19,7 +18,7 @@ try {
  if(!/^roman_club_restorecheck_\d+_[a-f0-9]{6}$/.test(temporary)||temporary===process.env.DB_NAME)throw new Error('Nombre de comprobación inválido.');
  await admin.query('CREATE DATABASE `'+temporary+'` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
  const config=await clientConfig(work,{user,password});
- try{await run(clientBinary(),['--defaults-extra-file='+config,...transporteCliente(clientBinary()),'--default-character-set=utf8mb4',temporary],{stdin:createReadStream(sql)});}finally{await unlink(config).catch(()=>{});}
+ try{await run(clientBinary(),['--defaults-extra-file='+config,...transporteCliente(clientBinary()),'--default-character-set=utf8mb4',temporary],{stdin:sqlRestauracion(sql)});}finally{await unlink(config).catch(()=>{});}
  for(const [table,count] of Object.entries(counts)){if(!/^[a-zA-Z0-9_]+$/.test(table))throw new Error('Tabla inválida.');const [[r]]=await admin.query('SELECT COUNT(*) AS total FROM `'+temporary+'`.`'+table+'`');if(Number(r.total)!==count)throw new Error('El conteo restaurado no coincide.');}
  const report={ok:true,verifiedAt:new Date().toISOString(),backup:path.basename(backup),tablas:Object.keys(counts).length,registros:Object.values(counts).reduce((a,b)=>a+b,0),archivos:manifest.files.length,baseOriginalIntacta:true};
  await writeFile(path.join(base,'ultima-verificacion.json'),JSON.stringify(report,null,2),{mode:0o600});console.log(JSON.stringify(report));

@@ -180,3 +180,10 @@ Pendiente de puesta en marcha: variables reales, lifecycle, primera subida a R2 
 ### Exportación MariaDB hacia MySQL privado de Railway
 
 El cliente MariaDB reciente puede dar MYSQL_2026 al comprobar el certificado autogenerado de MySQL. Solo cuando existen RAILWAY_PROJECT_ID y RAILWAY_ENVIRONMENT_ID, DB_HOST coincide exactamente con un servicio *.railway.internal y el ejecutable es mariadb o mariadb-dump, el exportador/verificador añade --skip-ssl: el transporte cifrado lo proporciona la red privada WireGuard de Railway, igual que en el pool mysql2 de la aplicación. No se modifica la validación TLS de R2 ni del navegador; tampoco se aplica a proxies públicos, hosts externos, ejecución local ni otros clientes. Las conexiones públicas requieren su propia configuración TLS válida; no usar esta excepción fuera de la red privada.
+
+
+### Ensayo de restauración de la copia R2
+
+El 2 de diciembre de 2026 se descargó una copia real de R2 y se verificó localmente con la clave externa: 31 tablas, 102 registros y 6.064 archivos íntegros. La importación en una BD temporal local y sus conteos finalizaron correctamente; se eliminó la BD temporal al terminar y no se conectó a producción. El informe privado queda en backend/.local-backups/restore-r2/ultima-verificacion.json.
+
+El verificador omite únicamente la cabecera inicial exacta de modo sandbox que mariadb-dump añade y los clientes MySQL/MariaDB antiguos no interpretan. Esto se hace después de autenticar AES y verificar el manifiesto; el archivo original cifrado permanece intacto y las sentencias y registros SQL no se cambian. Este ensayo valida recuperación de BD y archivos, no el arranque completo ni la reconexión real de WhatsApp en un servidor de sustitución. La regla lifecycle de 30 días sigue pendiente de confirmación en el panel R2.

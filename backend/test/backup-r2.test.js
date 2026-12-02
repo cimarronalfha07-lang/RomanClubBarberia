@@ -4,7 +4,7 @@ import {Readable} from 'node:stream';
 import {createHash} from 'node:crypto';
 import {configuracionR2,verificarRemoto} from '../scripts/backup-r2-lib.mjs';
 import {respaldoPendiente,iniciarRespaldos} from '../src/services/respaldo.service.js';
-import {getKey,encrypt,decrypt,transporteCliente} from '../scripts/backup-lib.mjs';
+import {getKey,encrypt,decrypt,transporteCliente,sqlRestauracion} from '../scripts/backup-lib.mjs';
 import {mkdtemp,writeFile,readFile,rm} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -47,6 +47,11 @@ test('Clave externa permite recuperar bytes y rechaza otra clave',async()=>{
   const plain=path.join(dir,'source'),encrypted=path.join(dir,'encrypted'),recovered=path.join(dir,'recovered');
   await writeFile(plain,'datos de prueba');await encrypt(plain,encrypted,key);await decrypt(encrypted,recovered,key);
   assert.equal(await readFile(recovered,'utf8'),'datos de prueba');
+  const sql="CREATE TABLE ejemplo (id INT);\nINSERT INTO ejemplo VALUES (1);\n";
+  await writeFile(plain,'/*M!999999\\- enable the sandbox mode */\n'+sql);
+  let restored='';for await(const chunk of sqlRestauracion(plain))restored+=chunk;
+  assert.equal(restored,sql);
+  await writeFile(plain,sql);restored='';for await(const chunk of sqlRestauracion(plain))restored+=chunk;assert.equal(restored,sql);
   await assert.rejects(decrypt(encrypted,path.join(dir,'incorrect'),Buffer.alloc(32)));
  }finally{
   if(original===undefined)delete process.env.BACKUP_ENCRYPTION_KEY;else process.env.BACKUP_ENCRYPTION_KEY=original;
