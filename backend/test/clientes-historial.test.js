@@ -63,6 +63,7 @@ test('Historial de clientes: cinco citas iniciales, páginas limitadas y aislami
     const [[previo]]=await pool.query("SELECT valor FROM configuracion_sitio WHERE clave='logo_url'");
     let archivoLogo;
     try{
+      const faviconPrevio=await fetch(`http://127.0.0.1:${server.address().port}/favicon.png`).then(r=>r.arrayBuffer());
       const imagen=await sharp({create:{width:8,height:8,channels:4,background:'#c9a24b'}}).png().toBuffer();
       const form=new FormData();form.append('logo_file',new Blob([imagen],{type:'image/png'}),'logo.png');
       const r=await fetch(`http://127.0.0.1:${server.address().port}/api/configuracion/logo`,{method:'PUT',headers:{Authorization:'Bearer '+generarToken({id:users[0]})},body:form});
@@ -70,6 +71,11 @@ test('Historial de clientes: cinco citas iniciales, páginas limitadas y aislami
       assert.match(b.logo_url,/^\/uploads\/site\/[a-f0-9-]+\.webp$/);archivoLogo=path.join(uploadsPath,'site',path.basename(b.logo_url));
       const publico=await fetch(`http://127.0.0.1:${server.address().port}/api/configuracion/public`).then(r=>r.json());
       assert.equal(publico.data.logo_url,b.logo_url,'uploaded branding is persisted and publicly available');
+      for(const [ruta,size] of [['/favicon.png',96],['/apple-touch-icon.png',180],['/logo-publico.png',512]]){
+        const icon=await fetch(`http://127.0.0.1:${server.address().port}${ruta}`);assert.equal(icon.status,200);assert.match(icon.headers.get('content-type'),/image\/png/);assert.match(icon.headers.get('cache-control'),/public/);
+        const bytes=Buffer.from(await icon.arrayBuffer()),meta=await sharp(bytes).metadata();assert.equal(meta.width,size);assert.equal(meta.height,size);
+        if(size===96)assert.notDeepEqual(bytes,Buffer.from(faviconPrevio),'changing business logo also updates stable favicon URL');
+      }
     }finally{
       if(previo)await pool.query("UPDATE configuracion_sitio SET valor=? WHERE clave='logo_url'",[previo.valor]);
       else await pool.query("DELETE FROM configuracion_sitio WHERE clave='logo_url'");

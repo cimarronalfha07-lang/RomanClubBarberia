@@ -11,6 +11,9 @@ export default defineConfig({
     proxy: {
       '/api': 'http://localhost:4000',
       '/uploads': 'http://localhost:4000',
+      '/favicon.png': 'http://localhost:4000',
+      '/apple-touch-icon.png': 'http://localhost:4000',
+      '/logo-publico.png': 'http://localhost:4000',
     },
   },
 });

@@ -21,7 +21,7 @@ export default function Hero({ config }: { config: ConfigSitio }) {
         <div className="animate-fade-up">
           <span className="section-eyebrow">{config.slogan || 'Barbería premium · Villavicencio'}</span>
           <h1 className="font-display text-[clamp(2rem,6vw,4.5rem)] font-extrabold leading-[1.1] text-white">
-            {config.hero_titulo || 'Luce como un'} <span className="text-gold-gradient">Rey</span>
+            {config.hero_titulo || 'Roman Club Barbería'} <span className="text-gold-gradient">{config.hero_titulo ? 'Rey' : 'en Villavicencio'}</span>
           </h1>
           <p className="mt-6 max-w-lg text-base text-gray-300 sm:text-lg">
             {config.hero_subtitulo ||

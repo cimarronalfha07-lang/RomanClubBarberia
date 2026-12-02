@@ -1,10 +1,12 @@
 import { pool } from '../config/db.js';
 import { ApiError,asyncHandler } from '../utils/ApiError.js';
+import {invalidarMarcaPublica} from '../services/marca-publica.service.js';
 
 export const actualizarLogo=asyncHandler(async(req,res)=>{
   if(!req.file)throw new ApiError(400,'Selecciona una imagen para el logo.');
   const url='/uploads/site/'+req.file.filename;
   await pool.query("INSERT INTO configuracion_sitio(clave,valor) VALUES ('logo_url',?) ON DUPLICATE KEY UPDATE valor=VALUES(valor)",[url]);
+  invalidarMarcaPublica();
   res.json({ok:true,logo_url:url});
 });
 
@@ -46,6 +48,7 @@ export const actualizar = asyncHandler(async (req, res) => {
       `, [clave, valor]);
     }
     await conn.commit();
+    invalidarMarcaPublica();
     res.json({ ok: true, message: 'Configuración actualizada.' });
   } catch (e) {
     await conn.rollback();

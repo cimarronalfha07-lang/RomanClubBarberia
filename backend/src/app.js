@@ -13,6 +13,7 @@ import { pool } from './config/db.js';
 import routes from "./routes/index.js";
 import { avisarTrasMutacion } from './services/tiempo-real.service.js';
 import { notFound, errorHandler } from "./middlewares/error.middleware.js";
+import {servirMarcaPublica} from './services/marca-publica.service.js';
 
 const app = express();
 app.disable("x-powered-by");
@@ -119,6 +120,7 @@ app.use("/api", (_req, res, next) => {
 app.use('/api', avisarTrasMutacion);
 app.use("/api", routes);
 
+servirMarcaPublica(app);
 servirFrontend(app,process.env.FRONTEND_DIST_PATH);
 
 // 404 + errores
