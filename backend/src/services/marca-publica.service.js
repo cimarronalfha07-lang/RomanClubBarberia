@@ -6,7 +6,7 @@ import {pool} from '../config/db.js';
 import {uploadsPath} from '../config/almacenamiento.js';
 import {asyncHandler} from '../utils/ApiError.js';
 
-const defaultLogo=fileURLToPath(new URL('../../../frontend/public/img/logo.webp',import.meta.url));
+const defaultLogo=fileURLToPath(new URL('../../../frontend/src/assets/logo.webp',import.meta.url));
 let logoUrl='',checkedAt=0,checking;
 const images=new Map();
 export function invalidarMarcaPublica(){checkedAt=0;images.clear();}

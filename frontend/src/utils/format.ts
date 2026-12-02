@@ -1,4 +1,5 @@
 import { API_ORIGIN } from '../services/api';
+import {LOGO_PREDETERMINADO,LOGO_PEQUENO} from './marca';
 // Formato de moneda colombiana
 export function formatCOP(value: number | string | null | undefined): string {
   const n = Number(value || 0);
@@ -24,9 +25,9 @@ export function formatHora(hora?: string | null): string {
 
 // Resuelve la URL de una imagen: /uploads -> backend; /img o http -> tal cual
 export function resolveImg(url?: string | null, width?: number): string {
-  if (!url) return '/img/logo.webp';
+  if (!url) return LOGO_PREDETERMINADO;
   const staticImages: Record<string,string> = {
-    '/img/logo.png':'/img/logo.webp', '/img/NiggaBarber.png':'/img/NiggaBarber.webp', '/img/Barberia.png':'/img/Barberia.webp',
+    '/img/logo.png':LOGO_PREDETERMINADO, '/img/logo.webp':LOGO_PREDETERMINADO, '/img/logo-small.webp':LOGO_PEQUENO, '/img/NiggaBarber.png':'/img/NiggaBarber.webp', '/img/Barberia.png':'/img/Barberia.webp',
   };
   if (staticImages[url]) return staticImages[url];
   if (url.startsWith('http') || url.startsWith('/img')) return url;
