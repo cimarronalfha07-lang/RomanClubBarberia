@@ -6,6 +6,7 @@ import {createReadStream,createWriteStream} from 'node:fs';
 import {pipeline} from 'node:stream/promises';
 import {createHash,randomBytes,randomUUID,createCipheriv,createDecipheriv} from 'node:crypto';
 import {spawn} from 'node:child_process';
+import {codigoExportador} from '../src/utils/diagnostico-respaldo.js';
 export const backend=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 export const base=path.resolve(process.env.BACKUP_DIR||path.join(backend,'.local-backups/backups'));
 export const keyFile=path.resolve(process.env.BACKUP_KEY_FILE||path.join(backend,'.local-backups/backup-recovery.key'));
@@ -15,8 +16,8 @@ export async function run(bin,args,{stdin}={}){
   return new Promise((resolve,reject)=>{
     const child=spawn(bin,args,{windowsHide:true,stdio:[stdin?'pipe':'ignore','pipe','pipe']});let output='',error='';
     child.stdout.on('data',b=>{output+=b;if(output.length>2_000_000)child.kill();});child.stderr.on('data',b=>{error+=b;if(error.length>20000)error=error.slice(-20000);});
-    child.on('error',()=>reject(new Error('No se pudo ejecutar '+path.basename(bin)+'. Revisa su instalación.')));
-    child.on('close',code=>{const mysql=/ERROR\s+(1045|1142|1227|2026)\b/.exec(error);return code===0?resolve(output):reject(Object.assign(new Error(path.basename(bin)+' terminó con código '+code+'. No se muestran argumentos ni detalles que puedan contener datos privados.'),{code:mysql?'MYSQL_'+mysql[1]:'BACKUP_FAILED'}));});
+    child.on('error',()=>reject(Object.assign(new Error('No se pudo ejecutar '+path.basename(bin)+'. Revisa su instalación.'),{code:'BACKUP_TOOL_MISSING'})));
+    child.on('close',code=>code===0?resolve(output):reject(Object.assign(new Error(path.basename(bin)+' terminó con código '+code+'. No se muestran argumentos ni detalles que puedan contener datos privados.'),{code:codigoExportador(error)})));
     if(stdin){stdin.on('error',()=>child.stdin.destroy());child.stdin.on('error',()=>{});stdin.pipe(child.stdin);}
   });
 }

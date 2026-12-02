@@ -8,7 +8,7 @@ import {getKey,encrypt,decrypt} from '../scripts/backup-lib.mjs';
 import {mkdtemp,writeFile,readFile,rm} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import {codigoRespaldo,diagnosticoRespaldo} from '../src/utils/diagnostico-respaldo.js';
+import {codigoRespaldo,diagnosticoRespaldo,codigoExportador} from '../src/utils/diagnostico-respaldo.js';
 import {spawnSync} from 'node:child_process';
 
 test('R2 restringe endpoint y exige clave de recuperación antes de transmitir datos',()=>{
@@ -52,6 +52,15 @@ test('Diagnóstico clasifica permisos sin imprimir secretos ni errores sin filtr
  assert.match(text,/Object Read & Write/);assert.equal(text.includes(secret),false);
  assert.equal(diagnosticoRespaldo(secret,{code:secret,message:secret}).includes(secret),false);
  assert.match(diagnosticoRespaldo('exportación MySQL',{code:'MYSQL_2026'}),/SSL/);
+});
+test('Exportador reconoce ambos formatos de error sin copiar usuarios, hosts ni secretos',()=>{
+ for(const [stderr,code] of [
+  ["mariadb-dump: Got error: 2026: TLS/SSL error: private details when trying to connect",'MYSQL_2026'],
+  ["mysqldump: Got error: 1045: Access denied for user 'secret-user'",'MYSQL_1045'],
+  ["ERROR 1142 (42000): private details",'MYSQL_1142'],
+  ["mariadb-dump: Got error: 2000: private details",'MYSQL_2000'],
+  ['unexpected private details','BACKUP_FAILED'],
+ ]){assert.equal(codigoExportador(stderr),code);const text=diagnosticoRespaldo('exportación MySQL',{code});assert.equal(text.includes('private details'),false);assert.equal(text.includes('secret-user'),false);assert.match(text,new RegExp(code));}
 });
 test('Proceso de respaldo informa configuración inválida sin conectar a MySQL ni revelar valores',()=>{
  const script=new URL('../scripts/backup-r2.mjs',import.meta.url);
