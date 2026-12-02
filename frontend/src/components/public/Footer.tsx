@@ -1,6 +1,7 @@
 import {useLogo} from '../../services/MarcaContext';
 import { MapPin, Phone, Mail, MessageCircle } from 'lucide-react';
 import type { ConfigSitio } from '../../types';
+import {DIRECCION_NEGOCIO} from '../../utils/negocio';
 
 export default function Footer({ config }: { config: ConfigSitio }) {
   const logo=useLogo();
@@ -22,7 +23,7 @@ export default function Footer({ config }: { config: ConfigSitio }) {
         <div>
           <h3 className="mb-3 font-semibold text-white">Contacto</h3>
           <ul className="space-y-2 text-sm text-gray-400">
-            <li className="flex items-start gap-2"><MapPin className="mt-0.5 h-4 w-4 flex-shrink-0 text-gold" /> {config.direccion || 'Villavicencio, Meta'}</li>
+            <li className="flex items-start gap-2"><MapPin className="mt-0.5 h-4 w-4 flex-shrink-0 text-gold" /> {config.direccion?.trim() || DIRECCION_NEGOCIO}</li>
             <li className="flex items-center gap-2"><Phone className="h-4 w-4 text-gold" /> {config.telefono || '—'}</li>
             {config.email && <li className="flex items-center gap-2"><Mail className="h-4 w-4 text-gold" /> {config.email}</li>}
           </ul>

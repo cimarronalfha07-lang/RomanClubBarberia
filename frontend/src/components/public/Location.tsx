@@ -2,17 +2,21 @@ import {MapPin,Phone,Clock,MessageCircle} from 'lucide-react';
 import type {ConfigSitio,Usuario} from '../../types';
 import {formatHora} from '../../utils/format';
 import {DIAS_ATENCION_DEFAULT} from '../../utils/horario';
+import {DIRECCION_NEGOCIO,MAPS_NEGOCIO,COORDENADAS_NEGOCIO} from '../../utils/negocio';
 const dias=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
 export default function Location({config,equipo}:{config:ConfigSitio;equipo:Usuario[]}){
- const direccion=config.direccion?.trim();
- const mapsEmbed=direccion?`https://maps.google.com/maps?q=${encodeURIComponent(direccion)}&z=16&output=embed`:null;
+ const direccion=config.direccion?.trim()||DIRECCION_NEGOCIO;
+ const ubicacion=direccion===DIRECCION_NEGOCIO?COORDENADAS_NEGOCIO:direccion;
+ const mapsEmbed=`https://maps.google.com/maps?q=${encodeURIComponent(ubicacion)}&z=18&output=embed`;
+ const mapsLink=direccion===DIRECCION_NEGOCIO?MAPS_NEGOCIO:`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(direccion)}`;
  const profesionales=equipo.filter(p=>p.especialidad==='BARBERO'||p.especialidad==='MANICURISTA');
  return <section id="ubicacion" className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8 lg:py-16">
   <div className="text-center"><span className="section-eyebrow">Te esperamos</span><h2 className="section-title">Ubicación y horarios</h2><p className="mx-auto mt-3 max-w-2xl text-sm text-gray-400">Consulta los días, horarios y contacto de quien te atenderá.</p></div>
   <div className="mt-7 grid items-start gap-5 sm:mt-10 lg:grid-cols-2 lg:gap-8">
    <div className="min-w-0 overflow-hidden rounded-2xl border border-white/10 bg-ink-100/60">
-    {mapsEmbed?<iframe title="Ubicación de la barbería" src={mapsEmbed} className="h-60 w-full sm:h-80" loading="lazy"/>:<div className="flex min-h-40 flex-col items-center justify-center gap-3 p-6 text-center text-gray-400"><MapPin className="h-8 w-8 text-gold"/><p>Consulta la ubicación del local con tu profesional.</p></div>}
-    {direccion&&<p className="flex items-start gap-2 p-4 text-sm text-white"><MapPin className="mt-0.5 h-4 w-4 shrink-0 text-gold"/>{direccion}</p>}
+    <iframe title="Ubicación de Roman Club Barbería" src={mapsEmbed} className="h-60 w-full sm:h-80" loading="lazy"/>
+    <p className="flex items-start gap-2 p-4 text-sm text-white"><MapPin className="mt-0.5 h-4 w-4 shrink-0 text-gold"/>{direccion}</p>
+    <a href={mapsLink} target="_blank" rel="noreferrer" className="btn-outline mx-4 mb-4 flex min-h-11 items-center justify-center gap-2 text-sm"><MapPin className="h-4 w-4 shrink-0"/>Cómo llegar en Google Maps</a>
    </div>
    <div className="min-w-0 space-y-3"><h3 className="flex items-center gap-2 font-display text-lg font-semibold text-white"><Clock className="h-5 w-5 text-gold"/>Atención por profesional</h3>
     {!profesionales.length&&<p className="text-sm text-gray-400">Pronto publicaremos los horarios y contactos del equipo.</p>}
