@@ -11,7 +11,7 @@ const regla =
 export default function LoginPage() {
   const logo=useLogo();
   const navigate = useNavigate();
-  const { login, user, loading: authLoading } = useAuth();
+  const { login, user, loading: authLoading,sessionError,retrySession } = useAuth();
   useEffect(() => {
     if (user && !authLoading) navigate("/admin", { replace: true });
   }, [user, authLoading, navigate]);
@@ -125,6 +125,7 @@ export default function LoginPage() {
         </div>
       </div>
     );
+  if(sessionError)return <div className="flex min-h-screen items-center justify-center bg-ink p-4"><div className="card-dark max-w-md space-y-4 p-5"><p role="alert" className="text-sm text-gray-300">{sessionError}</p><Button onClick={retrySession}>Volver a comprobar sesión</Button></div></div>;
   return (
     <div className="relative flex min-h-[100dvh] items-center justify-center overflow-hidden bg-ink p-3 sm:p-4">
       <div className="absolute inset-0 bg-ink-radial opacity-70" />
@@ -147,6 +148,7 @@ export default function LoginPage() {
                 ? "Confirma tu acceso"
                 : "Recuperar contraseña"}
           </p>
+          {paso==='login'&&<p className="mx-auto mt-3 max-w-sm text-xs text-gray-400">Tu sesión se guarda en este navegador. Para conservarla, usa Safari o Chrome en modo normal y entra siempre por romanclubbarberia.com.</p>}
         </div>
         <form onSubmit={submit} className="card-dark space-y-4 p-4 sm:p-8">
           {error && (

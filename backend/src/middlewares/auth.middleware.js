@@ -4,6 +4,7 @@ import { pool } from "../config/db.js";
 
 // Read the current role from the database so a role change applies immediately.
 export async function authRequired(req, _res, next) {
+  if(!_res.headersSent)_res.set('Cache-Control','private, no-store');
   const token =
     (req.headers.authorization || "").replace(/^Bearer /, "") ||
     leerCookie(req);

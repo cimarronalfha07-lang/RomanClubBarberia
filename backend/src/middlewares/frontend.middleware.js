@@ -7,6 +7,15 @@ export function servirFrontend(app,directory){
   if(!directory)return;
   const root=path.resolve(directory),index=path.join(root,'index.html');
   accessSync(index);
+  app.use((req,res,next)=>{
+    if(req.path==='/admin'||req.path.startsWith('/admin/'))res.set('X-Robots-Tag','noindex, nofollow');
+    const configurado=(process.env.FRONTEND_URL||'').split(',')[0]?.trim();
+    if(process.env.NODE_ENV==='production'&&configurado&&['GET','HEAD'].includes(req.method)&&!req.path.startsWith('/api/')&&!req.path.startsWith('/uploads/')&&(!path.extname(req.path)||['/robots.txt','/sitemap.xml'].includes(req.path))){
+      const destino=new URL(configurado);
+      if(req.hostname!==destino.hostname)return res.redirect(308,destino.origin+req.originalUrl);
+    }
+    next();
+  });
   app.use(express.static(root,{
     index:false,dotfiles:'deny',redirect:false,
     setHeaders(res,file){

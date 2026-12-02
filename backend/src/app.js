@@ -55,6 +55,7 @@ const corsOptions = {
 };
 
 app.use(cors(corsOptions));
+app.use('/api/auth',(_req,res,next)=>{res.set('Cache-Control','private, no-store');next();});
 // Cookie requests require an explicit matching Origin on every state-changing route.
 // Bearer API clients do not use ambient browser cookies.
 app.use("/api", (req, _res, next) => {

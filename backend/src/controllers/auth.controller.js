@@ -22,11 +22,15 @@ export const recordar = asyncHandler(async (req, res) => {
   res.json({ ok: true });
 });
 export const logout = asyncHandler(async (req, res) => {
-  await pool.query(
+  if(req.auth.sid){
+    await pool.query('UPDATE auth_sesiones SET revocada=? WHERE id=? AND id_usuario=?',[Date.now(),req.auth.sid,req.user.id]);
+  }else{
+    await pool.query(
     "UPDATE usuarios SET auth_version=auth_version+1 WHERE id_usuario=?",
     [req.user.id],
   );
-  await revocarSesiones(req.user.id);
+    await revocarSesiones(req.user.id);
+  }
   borrarCookiesSesion(res);
   res.json({ ok: true });
 });

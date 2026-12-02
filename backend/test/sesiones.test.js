@@ -204,12 +204,14 @@ test(
       assert.equal(idempotent.cookies.length, 0);
       const loggedOut = await call("/api/auth/logout", otherAccess, "POST");
       assert.equal(loggedOut.status, 200);
+      assert.equal((await refresh(otherRemember)).status,401,'logout revokes this device');
+      assert.equal((await call('/api/auth/me',otherAccess)).status,401);
       assert.equal(
         (await refresh(cookieValue(upgrade.cookies, "rcb_refresh"))).status,
-        401,
-        "logout revokes other devices too",
+        200,
+        "logout on one device preserves another verified device",
       );
-      assert.equal((await call("/api/auth/me", upgradeAccess)).status, 401);
+      assert.equal((await call("/api/auth/me", upgradeAccess)).status, 200);
       const inactive = await issue(),
         inactiveRemember = cookieValue(inactive.cookies, "rcb_refresh"),
         inactiveAccess = cookieValue(inactive.cookies, "rcb_session");

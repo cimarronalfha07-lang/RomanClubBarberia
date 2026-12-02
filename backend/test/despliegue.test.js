@@ -43,6 +43,16 @@ test('Bundle de producción: rutas SPA, caché y archivos privados o API inexist
       const r=await fetch(url+route);assert.equal(r.status,404,route);assert.doesNotMatch(await r.text(),/<title>Roman Club/);
     }
     assert.throws(()=>servirFrontend(express(),path.join(dir,'missing')));
+    const login=await fetch(url+'/admin/login');assert.equal(login.headers.get('x-robots-tag'),'noindex, nofollow');
+    const oldEnv=process.env.NODE_ENV,oldOrigin=process.env.FRONTEND_URL;
+    try{
+      process.env.NODE_ENV='production';process.env.FRONTEND_URL='https://romanclubbarberia.com';
+      const moved=await fetch(url+'/admin/login?next=citas',{redirect:'manual'});
+      assert.equal(moved.status,308);assert.equal(moved.headers.get('location'),'https://romanclubbarberia.com/admin/login?next=citas');
+    }finally{
+      if(oldEnv===undefined)delete process.env.NODE_ENV;else process.env.NODE_ENV=oldEnv;
+      if(oldOrigin===undefined)delete process.env.FRONTEND_URL;else process.env.FRONTEND_URL=oldOrigin;
+    }
   }finally{if(server)await new Promise(r=>server.close(r));await rm(dir,{recursive:true,force:true});}
 });
 

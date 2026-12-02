@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { api } from "./api";
+import axios from 'axios';
 import type { Usuario } from "../types";
 interface AuthState {
   user: Usuario | null;
@@ -15,11 +16,15 @@ interface AuthState {
   login: (user: Usuario) => void;
   logout: () => void;
   refreshUser: () => Promise<void>;
+  sessionError:string;
+  retrySession:()=>void;
 }
 const AuthContext = createContext<AuthState>({} as AuthState);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<Usuario | null>(null);
   const [loading, setLoading] = useState(true);
+  const [sessionError,setSessionError]=useState('');
+  const [intento,setIntento]=useState(0);
   const ruta = useLocation();
   const id = user?.id_usuario ?? user?.id;
   const canalActivo = !loading && (!!user || !ruta.pathname.startsWith('/admin'));
@@ -30,6 +35,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(r.data.usuario);
   };
   useEffect(() => {
+    let vigente=true;
+    setLoading(true);setSessionError('');
     // Remove legacy JavaScript-readable credentials; the server now uses HttpOnly cookies.
     localStorage.removeItem("rcb_token");
     localStorage.removeItem("rcb_user");
@@ -38,11 +45,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .then(async (r) => {
         // Upgrade this already verified login without asking the user to sign in again.
         if (!r.data.sesion_recordada) await api.post("/auth/recordar");
-        setUser(r.data.usuario);
+        if(vigente)setUser(r.data.usuario);
       })
-      .catch(() => setUser(null))
-      .finally(() => setLoading(false));
-  }, []);
+      .catch(e => {
+        if(!vigente)return;
+        if(axios.isAxiosError(e)&&e.response?.status===401)setUser(null);
+        else setSessionError('No pudimos comprobar tu sesión. Revisa la conexión y vuelve a intentarlo; no necesitas solicitar otro código todavía.');
+      })
+      .finally(() => {if(vigente)setLoading(false);});
+    return()=>{vigente=false;};
+  }, [intento]);
   const logout = async () => {
     try {
       await api.post("/auth/logout");
@@ -56,7 +68,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
   return (
     <AuthContext.Provider
-      value={{ user, loading, login: setUser, logout, refreshUser }}
+      value={{ user, loading, login: setUser, logout, refreshUser,sessionError,retrySession:()=>setIntento(n=>n+1) }}
     >
       {children}
     </AuthContext.Provider>
